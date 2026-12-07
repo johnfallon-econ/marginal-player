@@ -63,28 +63,29 @@ trade all men on the roster are given minutes; if more than 15 remain they are a
 but indicated. As all teams in a trade are valued before and after, all men joining a team
 must of course deprive current players of some minutes. Method is given in section 3.</p>
 
-<p><strong>This places arrivals better than assuming no change; the predicted changes to everyone else are mostly noise, all valuable.</strong> Against logged minutes within seasons since 1999&ndash;00, arriving players&rsquo; predicted minutes per team-game differed by 6.46 on average, versus 6.77 taking his normal minutes elsewhere (over 1,428 acquired players). For men already on the team, 7.09 versus 7.09 assuming unchanged, over 13,204. Actual changes were smaller than predicted, at 0.58 (se 0.07) per unit predicted change in minutes for acquired players, and 0.21 (se 0.08, r = 0.04) for men remaining. Thus part of the effect of a trade is the incoming player or players and part the adjustments to all other current players. To see how much weight the latter should get, for each of 495 club-seasons 2009&ndash;2025 a multiplier was chosen on earlier seasons&rsquo; actual changes in wins and used to predict the next. Chosen multipliers were 0.75-1.05. A chosen multiplier is used only if superior to both including in full and excluding altogether, for 90% or more of resamples by season. It was better than excluding altogether for 98% of resamples, and better than in full for 11%, so the changes to other players&rsquo; minutes are included in full.</p>
+<p><strong>This gives a better prediction of the minutes of arrivals than making no allowance for any change. The rest will mostly be random variation, but it is all used.</strong> Compared with logged actual minutes played over all seasons 1999&ndash;00 onwards, the predicted change in minutes per team-game by an arrival differs on average by 6.46, compared with 6.77 if he continued to play his usual number of minutes (with 1,428 such acquisitions). For those already on the squad it differs by 7.09 compared with 7.09 (with 13,204 observations). So actual changes in playing time are considerably less than predicted: 0.58 per unit predicted change (se 0.07) for acquired players and 0.21 (se 0.08, r=0.04) for others. So the total effect of any one trade will include the value of the player (or players) involved, plus changes in minutes for the rest of the team&rsquo;s players. A multiplier was therefore chosen from actual year-to-year changes in wins over previous years, for each of 495 club-seasons from 2009 to 2025, to give an estimate for the following season. The multiples selected lay between 0.75 and 1.05. The multiple was applied if, in 90% or more of resamples, it gave a better prediction than both including all the changes and none at all. It did better than 'none&rsquo; in 98% of cases, and better than 'all&rsquo; in 11%. All changes are therefore used.</p>
 
 <h2>2. Effect of minutes on rate of play</h2>
 
 <p>None assumed, but 2 terms arise, both valued at nil.</p>
 
-<p><strong>Extra or reduced rest:</strong> rate per minute higher than normal to
-extent total minutes lower than normal, and lower if higher:</p>
+<p><strong>Extra or reduced rest:</strong> rates per minute greater than normal, to the
+extent of fewer than normal total minutes; and lower where there are more total minutes:</p>
 
 <div class="eqn">&Delta;rate = 48 &middot; b &middot; [ log(48 &minus; m<sub>played</sub>) &minus; log(48 &minus; m<sub>base</sub>) ]</div>
 
-<p>b is set to zero. Over all 754 team-seasons predicted, change in wins was
-0.86 times predicted change (regressing on predicted, and controlling for starting
-distance from 50%), against 0.45 if b=0.04211; mean absolute error by
-leave-one-season-out was 7.54, against 7.81. This is likely to be
-important only in distinguishing between differing total minutes.</p>
+<p>Setting b=0 (as here) gives an actual change in wins, over 754 team-seasons,
+equal to 0.86 times the predicted change (when regressed on predicted change,
+allowing for initial distance from 50%). With b=0.04211 the corresponding figure is
+0.45. Mean absolute error for one season left out at a time is
+7.54 compared with 7.81. So this would only matter to the
+extent that total playing time varied.</p>
 
-<p><strong>Further development from increased minutes:</strong> no effect on rate of play in
-subsequent seasons. It cannot be checked against actual values from past trades, which
-contain no element of it, nor against first season&rsquo;s wins, as it could only affect later
-seasons. Estimated as a proportion of actual values from trades, it is
-&minus;0.68 (se 0.14), the wrong sign.</p>
+<p><strong>Further development from increased minutes:</strong> Any increase in playing time
+has no effect on subsequent rates of play. There are no examples of this in actual values from past trades, and
+it does not make sense to compare with actual wins in the first season. As a proportion of
+actual figures from trades the coefficient is &minus;0.68 (se
+0.14), i.e. in the opposite direction to that expected.</p>
 
 <h2>3. Apportionment of available minutes</h2>
 

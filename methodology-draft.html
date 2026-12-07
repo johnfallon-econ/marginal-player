@@ -82,14 +82,13 @@ as unobserved rather than assumed to be 0.</p>
 
 <h2>What the board ranks on: value to the drafting club</h2>
 
-<p>While the preceding discussion gives an account of how we estimate the quality and
-availability of a player, these do not directly correspond to the asset acquired by the
-drafting team. A team will retain a prospect for the duration of his rookie deal (subject to
-trading or release), and may choose to re-sign him at the end of this and subsequent
-contracts. If he reaches superstar status, they will be required to pay him the maximum,
-substantially less than his contribution. Accordingly, the board displays the expected
-cumulative value of each prospect <em>to the drafting team</em>, expressed in the
-draft-year’s salary terms, broken down by individual season.</p>
+<p>The figures set out above relate to our assessment of a player’s quality and probability
+of being available. They are therefore not a good guide as to the asset actually obtained by
+the team making the selection. The team would hold the player throughout his rookie contract
+(unless traded or released) and may choose to offer him a further contract. Should the player
+turn out to be a superstar, the team would have to pay him the maximum, well short of his true
+worth to them. So the board shows the expected total value <em>to the team</em> over the
+player’s career, in terms of salaries applicable at the time of the draft, for each year.</p>
 
 <h3>The career, season by season</h3>
 
@@ -120,18 +119,17 @@ bearing on how any particular prospect is valued relative to others, and hence a
 position in the draft. The features of the evaluation slot’s corresponding rookie-scale are
 likewise applied.</p>
 
-<p><strong>Spread first.</strong> First, we observe that the season-level distributions
-remain somewhat under-dispersed. Ideally, a given season’s actual value should fall
-uniformly within its corresponding forecast. In practice, however, too few seasons land in
-the middle and too many in the tails, busts above all. In particular, for lottery picks
-in seasons 3-6, 11.1% fell below the 5th percentile of their forecast
-and 17.1% landed in its 50th-75th band, compared with the expected 5% and
-25%. We address this by re-mapping the levels of each forecasted
-distribution to match the empirical frequencies of realized values for similarly-forecasted
-player-seasons (with the mapping differing by year). On classes the mapping had not
-seen, these shares become 8.6% and 23.0%.
-This partially alleviates the issue, although there remains limited separation between
-mid-to-high lottery picks and lower ones.</p>
+<p><strong>Spread first.</strong> It can be seen that, for lottery picks across all years, the
+distributions are still slightly under-dispersed. One would expect an even spread of
+realizations over the range of the forecast. There are clearly too few near the center of the
+distribution, with an excessive number at either extreme, and most particularly busts. For
+example, 11.1% of lottery picks in seasons 3-6 were less than the 5th
+percentile of the relevant forecast distribution, while 17.1% lay in the
+third quarter (50th to 75th percentile). These compare with 5% and 25% respectively.
+To correct this, the levels of all forecasts have been re-mapped, year by year, so that the proportion of
+actuals in each band matches the observed proportions of similar types of player-season. The re-mapped distributions therefore show 8.6% and 23.0%
+in those two bands on the classes not previously encountered. There is thus
+some improvement, but little differentiation between higher and lower lottery picks.</p>
 
 <p><strong>Then level, in dollars.</strong> Second, each year’s conformally-widened value is
 transformed to match the observed level of similarly-valued player-seasons, with the mapping
@@ -351,26 +349,24 @@ scouting-report features above and a time-period effect. Notably, <strong>draft 
 included</strong>. We hold it out so that the model can be compared with the market fairly,
 as below.</p>
 
-<p>The model(s) are trained on 4,741 prospects from the 1995 to
-2026 cohorts, projecting onto ~301 transformed variables. Note that
-the 210 (i.e. 2026) cohort have not yet completed a single NBA season,
-and hence their output is purely prospective. Similarly, 2,567 have failed to
-register a season in their opening 4 years. We therefore train the quality models only on
-the 1,496 subset; the likelihood of playing is learned from every prospect whose outcome is known.</p>
+<p>Models are trained over 4,741 prospects across 1995-2026,
+and project to around 301 features. All 210 2026 prospects
+are pre-rookie, so all predictions for them are forward-looking. In addition, 2,567 of
+the rest have not played a single season in the first 4 years. So we restrict the quality
+models to the 1,496 who played, but use all known outcomes as to whether they go on
+to play.</p>
 
 <h2>Testing the model(s)</h2>
 
-<p>We adopt an <strong>expanding window of draft classes</strong>, training on the earliest and
-testing on successively later. The NN halts early using an inner split of the most recent
-2 training classes. The GBM is trained for a set number of
-400 iterations, without an internal hold-out. Crucially, the test cohort is not
-seen at any stage. All results below reflect this.</p>
+<p>We train sequentially over increasing numbers of years, always from the earliest available
+data. For the NN we use a hold-out of the last 2 years’ data. We run the NN
+until it stops improving, and train the GBM for a fixed 400 iterations. The data
+from the test years is never used in training or tuning. All of the following is therefore based on unseen data.</p>
 
-<p>We compute the rank-correlation between the predicted median and actual on-court
-quality of each draftee (mWAR), and compare this to the ranking implied by their draft
-position. We do so for all prospects with observed output, and (758,
-909 and 916 by horizon) restrict to the draftee population
-for draft-order (by horizon).</p>
+<p>We measure the rank-correlation of each player’s predicted median mWAR with his true
+on-court value, versus his draft order. All players with any measured mWAR are included, but
+we restrict to draftees when ranking by draft order (758, 909
+and 916 over the three horizons).</p>
 
 <div class="tablewrap"><table>
 <thead><tr><th>Horizon</th><th>NN</th><th>GBM</th><th>Draft order</th><th>n</th></tr></thead>
@@ -380,14 +376,14 @@ for draft-order (by horizon).</p>
 <tr><td>Peak</td><td>0.423</td><td>0.462</td><td>0.260</td><td>985</td></tr>
 </tbody></table></div>
 
-<p>On every horizon, both models rank prospects better than the draft did. The correlation of the pick itself is lowest at the point of rookie-scale impact, rising to a maximum at peak. This aligns with the incentive for franchises to select for greater ultimate reward.</p>
+<p>For all horizons considered, both models produce better rankings than the actual draft. Draft-order correlation is minimum in the rookie year and increases, reaching a maximum at peak. Presumably this reflects clubs’ desire to maximize ultimate return.</p>
 
-<p>The GBM outperforms the NN at the first season and 4-year and peak levels. We apply the GBM consistently, including to project the 8-20 year output discussed above.</p>
+<p>The GBM gives superior predictions at the first season, 4-year and peak levels. As noted earlier, we use the GBM throughout, including to estimate production 8-20 seasons into a career.</p>
 
 <h2>Are the intervals honest?</h2>
 
-<p>An obvious starting point is to check whether the proportion of observed players falling
-below each quantile corresponds to its target.</p>
+<p>A natural check is whether the fraction of actual players below a given quantile matches
+the specified probability.</p>
 
 <div class="tablewrap"><table>
 <thead><tr><th>Horizon</th><th>p5</th><th>p10</th><th>p25</th><th>p50</th><th>p75</th><th>p90</th><th>p95</th><th>p99</th></tr></thead>
@@ -398,14 +394,12 @@ below each quantile corresponds to its target.</p>
 <tr><td><em>nominal</em></td><td><em>0.050</em></td><td><em>0.100</em></td><td><em>0.250</em></td><td><em>0.500</em></td><td><em>0.750</em></td><td><em>0.900</em></td><td><em>0.950</em></td><td><em>0.990</em></td></tr>
 </tbody></table></div>
 
-<p>These are the unadjusted out-of-fold quantiles published by the board. The shares of outcomes falling below the predicted median lie in the range 0.472-0.531 vs the nominal 0.50, implying an approximately unbiased forecast at all horizons.
-However, there is <strong>material under-coverage at each extreme</strong>. Approximately
-14% of players fall below the 10th and 17% above the 90th quantile (both targeted
-at 10%), and for peak the miss is larger at the top (16% above the 90th, 13% below the 10th).</p>
+<p>The table gives unadjusted out-of-fold estimates. Between about 47.2% and 53.1% of actual players are below the 50th percentile, so predictions are broadly correct on average. But coverage is poor at both
+tails: about 14% are below the 10th, 17% above the 90th (target 10% each). At peak, the discrepancy is worse at the upper end, 16% versus 13% at the other.</p>
 
-<p>Rather than force the 95th and 99th %iles via extrapolation from the 90th, we fit these
-directly. The former is clearly where the vast majority of a draftee’s realized value will
-lie. 4% of peak observations exceed the 99th %ile, against a target of 1%.</p>
+<p>It seems preferable to estimate the 95th and 99th percentiles independently. Most of
+a player’s total value should lie below the 95th percentile. Only 4% of peak values
+exceed the 99th, compared with 1% expected.</p>
 
 <p>Accordingly, each of the fans displayed by the board (including the 4-year and peak
 quality estimates, whether a player is available, their O/D splits and individual-year
