@@ -206,7 +206,7 @@ export function projWins(G, ab) {
 // still between looks.
 export function titleOdds(G, n = 200) {
   const T = G.teams, K = G.K, r = S.rng(13), cur = G.phase === 'season' ? G.cur : null, po = G.phase === 'playoffs' ? G.po : null;
-  const days = po ? [] : cur ? cur.days.slice(cur.d) : S.schedule(T, G.season, r);
+  const days = po ? [] : (cur ? cur.days.slice(cur.d) : S.schedule(T, G.season, r)).filter((_, i) => cur?.cup?.ko.final !== (cur?.d ?? 0) + i);   // the Cup final is outside the 82
   // a man out hurt now is out for the games his injury still costs him (the report's timeline); the
   // rest at their usual availability
   const avail = (ab, p) => { const h = cur?.hurt[p.id], g = cur?.played[ab]; if (!h?.[g]) return p;
@@ -311,7 +311,9 @@ export function seasonStart(G, r, decide = {}) {
   V.seasonForm(G.teams, G.players, G.K, r);
   setLeagueNet(G);
   for (const [ab, T] of Object.entries(G.teams)) T.gm.pre = projWins(G, ab) / 82;   // what each GM's season is judged against
-  G.cur = S.startSeason(lg(G), G.season, r); G.seasonOver = false;
+  // the Cup's pots: last season's records; the first season, the projections
+  const prev = Object.fromEntries(Object.entries(G.teams).map(([ab, T]) => { const x = G.lastRecord?.[ab]; return [ab, x ? x.w / (x.w + x.l) : T.gm.pre]; }));
+  G.cur = S.startSeason(lg(G), G.season, r, prev); G.seasonOver = false;
   grantDPE(G);
   G.phase = 'season'; G.date = C.seasonDates(G.season).opening;
 }
@@ -449,6 +451,9 @@ export function postseasonEnd(G) {
   G.lastMins = res.mins; G.lastGp = res.gp; G.lastRecord = res.record; G.lastPlayin = po.playin; G.lastStand = po.stand;
   // the season's leaders and awards, on its lines and the regular season's record
   Object.assign(G.history.at(-1), { leaders: A.leaders(G, s), awards: A.awards(G, s) });
+  // the NBA Cup: its groups, seeds, knockouts and champion
+  const c = res.cup; if (c?.champion) G.history.at(-1).cup = { tables: c.tables, seeds: c.seeds, champion: c.champion,
+    bracket: [...c.qf, ...c.sf, c.final].map(({ round, h, a, w, m }) => ({ round, h, a, w, by: Math.abs(m) })) };
   A.induct(G);                                      // the Hall of Fame's class, of men retired four seasons
   // each man's realised role this season (minutes.js), what next season's grows from: over 10+ nights, as fit
   for (const [id, [a, n]] of Object.entries(res.ar || {})) if (n >= 10 && G.players[id]) G.players[id].alphaReal = { ...G.players[id].alphaReal, [s]: +(a / n).toFixed(4) };

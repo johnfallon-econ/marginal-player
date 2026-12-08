@@ -124,7 +124,7 @@ const seriesP = (x) => { const hi = x.hi === G.user, ph = S.winP(x.hi, x.lo, G.p
   const p = f(x.w, x.l); return hi ? p : 1 - p; };
 // a button; one that only goes to another tab is drawn in outline, so the step that acts stands out
 const btn = (act, label, arg = '', cls = act === 'go' ? 'ghost' : '') => `<button class="b ${cls}" data-act="${act}" data-arg="${esc(arg)}">${esc(label)}</button>`;
-const summary = (h) => `${SEASON(h.season)}: ${h.record[G.user].join('-')}. ${playoffs(h)} Champion: ${NAME(h.champion)}.`;
+const summary = (h) => `${SEASON(h.season)}: ${h.record[G.user].join('-')}. ${playoffs(h)} Champion: ${NAME(h.champion)}.${h.cup ? ` NBA Cup: ${NAME(h.cup.champion)}; you ${cupFate(h.cup, G.user)}.` : ''}`;
 function playoffs(h) {
   const made = h.seeds.East.includes(G.user) || h.seeds.West.includes(G.user);
   const rounds = h.rounds.map((rd, i) => Object.entries(rd).filter(([k]) => k.split('-').includes(G.user)).map(([k, v]) => `${['First round', 'Conference semifinals', 'Conference finals', 'Finals'][i]}: ${v.winner === G.user ? 'won' : 'lost'} ${v.games.split('-').sort().reverse().join('-')} vs ${k.split('-').find((x) => x !== G.user)}`)).flat();
@@ -147,7 +147,7 @@ const ACT = {
     G.ownerSay = O.opening(G);
   }),
   sim: () => step('Simulating', async () => {
-    const w = G.cur.win++, d = C.seasonDates(G.season), before = { ...G.cur.record[G.user], log: G.log.length };
+    const w = G.cur.win++, d = C.seasonDates(G.season), before = { ...G.cur.record[G.user], log: G.log.length, cup: !!G.cur.cup?.champion };
     if (w < 2) { L.seasonTo(G, r, L.WINDOWS[w].frac); G.date = d[L.WINDOWS[w].date]; await tradeWindow(G.date, L.TRADES[L.WINDOWS[w].date]); L.assignRoles(G); G.offers = X.offersFor(G); if (w === 1) { L.buyouts(G, r); G.ownerSay = O.deadline(G); } }
     else L.seasonTo(G, r, 1);
     G.news = news(before);
@@ -511,18 +511,48 @@ ${a.allNba.map((t, i) => `<div><h4>All-NBA ${['First', 'Second', 'Third'][i]} Te
 const finals = (h) => { const [k, v] = Object.entries(h.rounds?.[3] || {})[0] || []; return k ? { lo: k.split('-').find((x) => x !== v.winner), games: v.games } : null; };
 const historyCards = () => {
   if (!G.history.length) return '';
-  const champs = G.history.slice().reverse().map((h) => { const f = finals(h); return `<tr${h.champion === G.user ? ' class="me"' : ''}><td>${SEASON(h.season)}</td><td>${esc(NAME(h.champion))}</td><td>${f ? `${esc(NAME(f.lo))} <small>${f.games.split('-').sort().reverse().join('-')}</small>` : ''}</td><td>${h.awards?.mvp[0] ? who(h.awards.mvp[0][0]) : ''}</td></tr>`; }).join('');
-  const t = Object.fromEntries(Object.keys(G.teams).map((ab) => [ab, { w: 0, l: 0, po: 0, fin: 0, ttl: 0 }]));
+  const champs = G.history.slice().reverse().map((h) => { const f = finals(h); return `<tr${h.champion === G.user ? ' class="me"' : ''}><td>${SEASON(h.season)}</td><td>${esc(NAME(h.champion))}</td><td>${f ? `${esc(NAME(f.lo))} <small>${f.games.split('-').sort().reverse().join('-')}</small>` : ''}</td><td>${h.cup ? esc(NAME(h.cup.champion)) : ''}</td><td>${h.awards?.mvp[0] ? who(h.awards.mvp[0][0]) : ''}</td></tr>`; }).join('');
+  const t = Object.fromEntries(Object.keys(G.teams).map((ab) => [ab, { w: 0, l: 0, po: 0, fin: 0, ttl: 0, cup: 0 }]));
   for (const h of G.history) {
     for (const [ab, [w, l]] of Object.entries(h.record)) { t[ab].w += w; t[ab].l += l; }
     Object.values(h.seeds || {}).flat().forEach((ab) => t[ab].po++);
     const f = finals(h); if (f) { t[h.champion].fin++; t[f.lo].fin++; t[h.champion].ttl++; }
+    if (h.cup) t[h.cup.champion].cup++;
   }
   const rows = Object.entries(t).sort((a, b) => b[1].ttl - a[1].ttl || b[1].w / (b[1].w + b[1].l) - a[1].w / (a[1].w + a[1].l));
-  return `<h3>Champions</h3><table class="t"><thead><tr><th>Season</th><th>Champion</th><th>Finals opponent</th><th>MVP</th></tr></thead><tbody>${champs}</tbody></table>
-<h3>All-time · ${G.history.length} season${G.history.length > 1 ? 's' : ''}</h3><table class="t"><thead><tr><th>Team</th><th class="n">Titles</th><th class="n">Finals</th><th class="n">Playoffs</th><th class="n">W-L</th><th class="n">Pct</th></tr></thead><tbody>
-${rows.map(([ab, x]) => `<tr${ab === G.user ? ' class="me"' : ''}><td>${esc(NAME(ab))}</td><td class="n">${x.ttl}</td><td class="n">${x.fin}</td><td class="n">${x.po}</td><td class="n">${x.w}-${x.l}</td><td class="n">${(x.w / (x.w + x.l)).toFixed(3).replace(/^0/, '')}</td></tr>`).join('')}</tbody></table>
+  return `<h3>Champions</h3><table class="t"><thead><tr><th>Season</th><th>Champion</th><th>Finals opponent</th><th>NBA Cup</th><th>MVP</th></tr></thead><tbody>${champs}</tbody></table>
+<h3>All-time · ${G.history.length} season${G.history.length > 1 ? 's' : ''}</h3><table class="t"><thead><tr><th>Team</th><th class="n">Titles</th><th class="n">Finals</th><th class="n">Cups</th><th class="n">Playoffs</th><th class="n">W-L</th><th class="n">Pct</th></tr></thead><tbody>
+${rows.map(([ab, x]) => `<tr${ab === G.user ? ' class="me"' : ''}><td>${esc(NAME(ab))}</td><td class="n">${x.ttl}</td><td class="n">${x.fin}</td><td class="n">${x.cup}</td><td class="n">${x.po}</td><td class="n">${x.w}-${x.l}</td><td class="n">${(x.w / (x.w + x.l)).toFixed(3).replace(/^0/, '')}</td></tr>`).join('')}</tbody></table>
 <p class="note">Playoffs counts the 16 who make the bracket, through the play-in.</p>`;
+};
+// ---- the NBA Cup --------------------------------------------------------------------------------
+// c: the season's Cup (G.cur.cup) or a past one (history's cup). The groups while they are played
+// (from the games so far, S.cupTable), then as they finished, and the knockouts.
+const GROUP = (conf, i) => `${conf} Group ${'ABC'[i]}`;
+const cupGroups = (c) => c.tables || Object.fromEntries(Object.entries(c.draw).map(([conf, gs]) => [conf, gs.map((g) => S.cupTable(c, g, S.rng(1)))]));
+const cupFate = (c, ab) => {                       // how a club's Cup went, in words
+  const ko = c.bracket || [...c.qf, ...c.sf, c.final].filter(Boolean), mine = ko.filter((g) => g.w && (g.h === ab || g.a === ab));
+  const ROUND_ = { qf: 'the quarterfinals', sf: 'the semifinals', final: 'the final' };
+  if (c.champion === ab) return 'won the Cup';
+  const lost = mine.find((g) => g.w !== ab); return lost ? `lost in ${ROUND_[lost.round]} to the ${NAME(lost.w)}` : 'did not reach the knockouts';
+};
+const cupCard = (c, title = 'NBA Cup') => {
+  if (!c || !(c.games?.length || c.tables)) return '';
+  const T = cupGroups(c), ko = c.bracket || [...c.qf, ...c.sf, c.final].filter(Boolean);
+  const group = (conf, t, i) => `<div><h4>${GROUP(conf, i)}</h4><table class="t"><thead><tr><th>Team</th><th class="n">W-L</th><th class="n">+/-</th></tr></thead><tbody>
+${t.map((x) => `<tr${x.ab === G.user ? ' class="me"' : ''}><td>${esc(NAME(x.ab))}</td><td class="n">${x.w}-${x.l}</td><td class="n">${x.pd > 0 ? '+' : ''}${x.pd}</td></tr>`).join('')}</tbody></table></div>`;
+  const R = { qf: 'Quarterfinal', sf: 'Semifinal', final: 'Final' };
+  const games = ko.filter((g) => g.w).map((g) => `<li>${R[g.round]}: <b>${esc(NAME(g.w))}</b> beat ${esc(NAME(g.w === g.h ? g.a : g.h))} by ${g.by ?? Math.abs(g.m)}${g.round === 'qf' ? '' : ' (Las Vegas)'}</li>`).join('');
+  return `<div class="card"><h3>${title}</h3>${c.champion ? `<p><b>${esc(NAME(c.champion))}</b> won the Cup.</p>` : ''}${games ? `<ul class="news">${games}</ul>` : ''}
+<div class="two">${['East', 'West'].map((conf) => `<div>${T[conf].map((t, i) => group(conf, t, i)).join('')}</div>`).join('')}</div>
+<p class="note">Each club plays its four group-mates once; the group winners and the best second-placed club in each conference go to the quarterfinals. Group and knockout games count in the standings, except the final. Ties: wins, then wins among the level clubs, then point differential.</p></div>`;
+};
+// the Dec 15 update's lines on the Cup, once it is decided
+const cupNews = (c) => {
+  const ab = G.user, conf = G.teams[ab].conf, T = c.tables[conf], i = T.findIndex((t) => t.some((x) => x.ab === ab)), k = T[i].findIndex((x) => x.ab === ab), x = T[i][k];
+  const fin = c.final, ru = fin.w === fin.h ? fin.a : fin.h;
+  return [`NBA Cup: the ${esc(NAME(c.champion))} won it, beating the ${esc(NAME(ru))} by ${Math.abs(fin.m)} in the final in Las Vegas.`,
+    `Your Cup: ${['1st', '2nd', '3rd', '4th', '5th'][k]} in ${GROUP(conf, i)} at ${x.w}-${x.l}; you ${cupFate(c, ab)}.`];
 };
 // one line of the moves log
 const logLine = (x) => x.type === 'trade' ? `${x.teams.join(' / ')}: ${x.moves ? x.moves.map((m) => `${nm(m.pid)} to ${m.to}`).join(', ') : x.players.map(nm).join(', ')}${x.picks.length ? `; picks ${x.picks.map((k, i) => `${k.startsWith('op|') ? `${k.split('|')[1]} claim` : `${k.split('|').slice(0, 2).join(' ')} ${k.endsWith('|1') ? '1st' : '2nd'}`}${x.prot?.find(([id]) => id === k) ? ' (protected)' : ''} to ${x.pickTo?.[i] ?? ''}`).join(', ')}` : ''}${x.swaps ? `; swap rights ${x.swaps.map((w) => `${w.y} to ${w.to}`).join(', ')}` : ''}`
@@ -538,6 +568,7 @@ function news(before) {
   const trades = G.log.slice(before.log).filter((x) => x.type === 'trade');
   return [`You went ${w}-${l} over the stretch; ${rec.w}-${rec.l} now, ${rank}${['st', 'nd', 'rd'][rank - 1] || 'th'} in the ${conf}.`,
     hurt.length ? `Out injured: ${hurt.map(([id, n]) => `${nm(id)} (about ${n} more game${n > 1 ? 's' : ''})`).join(', ')}.` : 'Your whole roster is healthy.',
+    ...(G.cur.cup?.champion && !before.cup ? cupNews(G.cur.cup) : []),
     ...trades.slice(-6).map((x) => `Trade: ${logLine(x)}`), trades.length > 6 ? `${trades.length - 6} more trades in the Moves tab.` : ''].filter(Boolean);
 }
 // What the user's club can spend on free agents now, and what bars each way of signing
@@ -688,7 +719,7 @@ const VIEWS = {
     const T = me(), rec = G.cur?.record[G.user], last = G.history.at(-1);
     return `<div class="card"><p>${say}</p><div class="row">${b.filter(Boolean).join('')}</div>${G.news && ['season', 'playoffs'].includes(G.phase) ? `<ul class="news">${G.news.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}</div>
 ${((lv) => (G.offers || []).map((t, i) => `<div class="card"><h3>Offer from ${esc(NAME(t.moves[0].to))}</h3>${tradeText(t)}${hcWarn(C.validateTrade(lv, t.trade ?? t))}<div class="row">${btn('take', 'Accept', i)}${btn('pass', 'Decline', i, 'warn')}</div></div>`).join(''))(G.offers?.length ? X.rulesView(G) : G)}
-${G.phase === 'season' ? standings() : G.phase === 'playoffs' ? VIEWS.playoffs() : ''}
+${G.phase === 'season' ? standings() + cupCard(G.cur.cup) : G.phase === 'playoffs' ? VIEWS.playoffs() : ''}
 ${['offseason', 'draft'].includes(G.phase) && last?.season === G.season ? `<div class="card"><h3>The ${SEASON(last.season)} season</h3><p><b>${esc(NAME(last.champion))}</b> are champions${finals(last) ? `, over the ${esc(NAME(finals(last).lo))}` : ''}. ${last.awards ? `MVP: ${who(last.awards.mvp[0][0])}.` : ''}</p>${awardsCard(last).replace(/<h3>.*?<\/h3>/, '')}</div>` : ''}
 <div class="card"><h3>${esc(NAME(G.user))}</h3><p>${rec ? `Record ${rec.w}-${rec.l}. ` : ''}Projected wins ${L.projWins(G, G.user).toFixed(1)}, title odds ${oddsPct(odds()[G.user])}; ${std(T).length} standard contracts, ${T.roster.length - std(T).length} two-way.
 ${last ? `<br>Last season: ${summary(last)}` : ''}</p>${payroll()}</div>
@@ -709,7 +740,7 @@ ${ps.map((p) => playerRow(p, `<td class="n">${$M(C.yearOf(p.contract, G.season)?
   },
   league: () => {
     const hist = G.history.slice().reverse().map((h) => `<tr><td>${SEASON(h.season)}</td><td class="n">${h.record[G.user].join('-')}</td><td>${esc(playoffs(h))}</td><td>${h.champion}</td></tr>`).join('');
-    return `${standings()}${leadersCard()}${awardsCard(G.history.at(-1))}${historyCards()}${hist ? `<h3>Your seasons</h3><table class="t"><thead><tr><th>Season</th><th class="n">W-L</th><th>Playoffs</th><th>Champion</th></tr></thead><tbody>${hist}</tbody></table>` : ''}`;
+    return `${standings()}${cupCard(G.cur?.cup || (G.history.at(-1)?.season === G.season ? G.history.at(-1).cup : null), G.cur?.cup ? 'NBA Cup' : `NBA Cup · ${SEASON(G.season)}`)}${leadersCard()}${awardsCard(G.history.at(-1))}${historyCards()}${hist ? `<h3>Your seasons</h3><table class="t"><thead><tr><th>Season</th><th class="n">W-L</th><th>Playoffs</th><th>Champion</th></tr></thead><tbody>${hist}</tbody></table>` : ''}`;
   },
   trade: () => {
     const others = Object.keys(G.teams).filter((ab) => ab !== G.user).sort();
