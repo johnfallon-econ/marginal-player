@@ -178,6 +178,24 @@ function cupNight(st, r) {
 }
 const koGame = (c, d, h, a) => [...c.qf, ...c.sf, c.final].find((g) => g && g.d === d && g.h === h && g.a === a);
 
+// ---- lineup fit ------------------------------------------------------------------------------
+// The effects the site's fit study kept (gm_fit.py, K.fit), beyond the ratings: the top usage share on
+// the floor and the best shot-blocker's blocks per 36, each b points per 100 per unit above a typical
+// lineup's (mid). The game has minutes, not lineups: each man is on for his share of the night (frac),
+// independently, so the top man on the floor is the k-th best when he is on and the k-1 above him are
+// off; with no one of note on, the lineup is typical. F null (fit turned off, or a league without it): 0.
+export function fitBonus(F, ps, frac) {
+  if (!F) return 0;
+  let out = 0;
+  for (const k of ['use', 'blk']) {
+    const xs = ps.map((p) => [MN.fitTraits(p)[k], Math.min(frac(p), 1)]).filter(([v, f]) => v != null && f > 0).sort((a, b) => b[0] - a[0]);
+    let off = 1, ev = 0;
+    for (const [v, f] of xs) { ev += v * f * off; off *= 1 - f; }
+    out += F[k].b * (ev + F[k].mid * off - F[k].mid);
+  }
+  return out;
+}
+
 // ---- team strength -------------------------------------------------------------------------
 // Minutes: each available player's demand (the minutes his role gives him when he plays), handed
 // out down the rotation until the night's 240 are gone -- the end of the bench gets a coach's DNP.
@@ -279,12 +297,13 @@ export function simDays(league, st, r, to = st.days.length) {
     const tw = (st.tw ||= {}), off = (p) => hurt(p) || (!!p.contract?.twoWay && (tw[p.id] || 0) >= 50 * (g + 1) / 82);
     if (count) for (const p of ps) if (p.contract?.twoWay && !off(p)) tw[p.id] = (tw[p.id] || 0) + 1;
     const men = MN.club({ season: st.season, K }, ab, teams[ab], ps, st.ms), { m, e } = MN.night(K.minutes, men, off, st.sc, r, count ? (st.ar ||= {}) : {});
-    if (!count) return ps.reduce((a, p) => a + p.play * (e.get(p.id) || 0) / 48, 0) + (teams[ab].coach?.s ?? 0) / K.netScale;
+    const fit = fitBonus(league.fit ? K.fit : null, ps, (p) => (e.get(p.id) || 0) / 48);      // lineup fit, unless turned off
+    if (!count) return ps.reduce((a, p) => a + p.play * (e.get(p.id) || 0) / 48, 0) + (teams[ab].coach?.s ?? 0) / K.netScale + fit;
     MN.record(K.minutes, men, m);
     // his health this season (availability, next summer): games on the roster, fit, and minutes when fit
     for (const p of ps) { const x = ((st.hl ||= {})[p.id] ||= [0, 0, 0]); x[1] += 1; if (!hurt(p)) { x[0] += 1; x[2] += m.get(p.id) || 0; } }
     for (const [id, v] of m) if (v > 0) { st.gp[id] = (st.gp[id] || 0) + 1; st.mins[id] = (st.mins[id] || 0) + v; }
-    return ps.reduce((a, p) => a + p.play * (e.get(p.id) || 0) / 48, 0) + (teams[ab].coach?.s ?? 0) / K.netScale;   // and his coach's scheme, about s a game (staff.js scheme)
+    return ps.reduce((a, p) => a + p.play * (e.get(p.id) || 0) / 48, 0) + (teams[ab].coach?.s ?? 0) / K.netScale + fit;   // and his coach's scheme, about s a game (staff.js scheme)
   };
   for (; st.d < Math.min(to, st.days.length); st.d++) {
     const c = st.cup;

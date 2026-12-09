@@ -182,7 +182,8 @@ export function projMinutes(G, ab, ps = G.teams[ab].roster.map((id) => G.players
   return MN.project(G.K.minutes, MN.club({ season: proj(G), K: G.K }, ab, G.teams[ab], ps, {}), scale(G));
 }
 export const teamNet = (G, ab, adj = (p) => p) => { const ps = G.teams[ab].roster.map((id) => G.players[id]).map(adj).filter(Boolean).map((p) => ({ ...p, play: p.rate })), em = projMinutes(G, ab, ps);
-  return ps.reduce((a, p) => a + p.play * em.get(p.id) / 48, 0) + ST.scheme(G, ab); };   // and his coach's scheme (staff.js)
+  return ps.reduce((a, p) => a + p.play * em.get(p.id) / 48, 0) + ST.scheme(G, ab)   // and his coach's scheme (staff.js)
+    + S.fitBonus(G.fit !== false ? G.K.fit : null, ps, (p) => (em.get(p.id) || 0) / 48); };   // and lineup fit, as the games play it
 // Wins at net n against the league (its clubs' nets, G.nets): each game's chance as the season engine
 // plays it, half of them at home, so projections are what the games produce
 export function winsAt(G, n, self) {
@@ -427,7 +428,7 @@ function grantDPE(G) {
     T.tpes.push({ dpe: true, amt: Math.round(Math.min(sal / 2, F.ntmle)), season: s, expires: `${s + 1}-03-10`, from: id });
   }
 }
-const lg = (G) => ({ teams: G.teams, players: G.players, const: G.K });
+const lg = (G) => ({ teams: G.teams, players: G.players, const: G.K, fit: G.fit !== false });   // lineup fit: on unless the game turned it off
 // trade windows in the season: Dec 15, when summer signings become tradable (56 of 173 days in),
 // and the deadline (114 of 173)
 export const WINDOWS = [{ frac: 56 / 173, date: 'dec15' }, { frac: 114 / 173, date: 'deadline' }];
@@ -436,8 +437,8 @@ export const WINDOWS = [{ frac: 56 / 173, date: 'dec15' }, { frac: 114 / 173, da
 export function postseasonStart(G, r) {
   const K = G.K, res = G.cur;
   const stand = S.standings(G.teams, res.record, r);
-  const nets = Object.fromEntries(Object.keys(G.teams).map((ab) => [ab,
-    S.net(G.teams[ab].roster.map((id) => G.players[id]).filter((p) => !p.contract?.twoWay)) + ST.scheme(G, ab)]));
+  const nets = Object.fromEntries(Object.keys(G.teams).map((ab) => { const ps = G.teams[ab].roster.map((id) => G.players[id]).filter((p) => !p.contract?.twoWay), m = S.minutes(ps);
+    return [ab, S.net(ps) + ST.scheme(G, ab) + S.fitBonus(G.fit !== false ? G.K.fit : null, ps, (p) => m[ps.indexOf(p)] / 48)]; }));
   G.po = S.postseasonStart(G.teams, res.record, stand, nets, K, r);
   G.po.stand = stand;
   G.phase = 'playoffs'; G.date = `${G.season + 1}-04-18`;
