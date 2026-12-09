@@ -183,11 +183,24 @@ const koGame = (c, d, h, a) => [...c.qf, ...c.sf, c.final].find((g) => g && g.d 
 // the floor and the best shot-blocker's blocks per 36, each b points per 100 per unit above a typical
 // lineup's (mid). The game has minutes, not lineups: each man is on for his share of the night (frac),
 // independently, so the top man on the floor is the k-th best when he is on and the k-1 above him are
-// off; with no one of note on, the lineup is typical. F null (fit turned off, or a league without it): 0.
-export function fitBonus(F, ps, frac) {
+// off; with no one of note on, the lineup is typical. And two good defensive rebounders take each other's:
+// the sum over pairs of their standardised defensive rebounding (fs: the league's mean and sd, fitScale),
+// a pair counting while both are on, ((sum z f)^2 - sum (z f)^2) / 2; a man with no line counts as average.
+// F null (fit turned off, or a league without it): 0.
+export function fitScale(players) {
+  const v = players.map((p) => MN.fitTraits(p).dreb).filter((x) => x != null), mu = v.reduce((a, x) => a + x, 0) / (v.length || 1);
+  return { mu, sd: Math.sqrt(v.reduce((a, x) => a + (x - mu) ** 2, 0) / Math.max(v.length - 1, 1)) || 1 };
+}
+export function fitBonus(F, ps, frac, fs) {
   if (!F) return 0;
   let out = 0;
+  if (F.dreb && fs) {
+    const zf = ps.map((p) => { const d = MN.fitTraits(p).dreb; return (d == null ? 0 : (d - fs.mu) / fs.sd) * Math.min(frac(p), 1); });
+    const s1 = zf.reduce((a, x) => a + x, 0), s2 = zf.reduce((a, x) => a + x * x, 0);
+    out += F.dreb.b * ((s1 * s1 - s2) / 2 - F.dreb.mid);
+  }
   for (const k of ['use', 'blk']) {
+    if (!F[k]) continue;                                // a league whose constants carry only some of the terms
     const xs = ps.map((p) => [MN.fitTraits(p)[k], Math.min(frac(p), 1)]).filter(([v, f]) => v != null && f > 0).sort((a, b) => b[0] - a[0]);
     let off = 1, ev = 0;
     for (const [v, f] of xs) { ev += v * f * off; off *= 1 - f; }
@@ -297,7 +310,8 @@ export function simDays(league, st, r, to = st.days.length) {
     const tw = (st.tw ||= {}), off = (p) => hurt(p) || (!!p.contract?.twoWay && (tw[p.id] || 0) >= 50 * (g + 1) / 82);
     if (count) for (const p of ps) if (p.contract?.twoWay && !off(p)) tw[p.id] = (tw[p.id] || 0) + 1;
     const men = MN.club({ season: st.season, K }, ab, teams[ab], ps, st.ms), { m, e } = MN.night(K.minutes, men, off, st.sc, r, count ? (st.ar ||= {}) : {});
-    const fit = fitBonus(league.fit ? K.fit : null, ps, (p) => (e.get(p.id) || 0) / 48);      // lineup fit, unless turned off
+    st.fsc ||= fitScale(Object.values(teams).flatMap((T) => T.roster.map((id) => players[id])));
+    const fit = fitBonus(league.fit ? K.fit : null, ps, (p) => (e.get(p.id) || 0) / 48, st.fsc);      // lineup fit, unless turned off
     if (!count) return ps.reduce((a, p) => a + p.play * (e.get(p.id) || 0) / 48, 0) + (teams[ab].coach?.s ?? 0) / K.netScale + fit;
     MN.record(K.minutes, men, m);
     // his health this season (availability, next summer): games on the roster, fit, and minutes when fit

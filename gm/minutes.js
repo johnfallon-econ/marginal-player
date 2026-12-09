@@ -27,8 +27,9 @@ const P36 = 36 / 48;                                   // 100 possessions is abo
 // usage: his plays over the club's while he is on (about 110 plays per 100 possessions)
 const usgOf = (l) => (l[IDX.fga] + 0.44 * l[IDX.fta] + l[IDX.tov]) / 110;
 const lastLine = (p) => p.log?.findLast((l) => l.p100 && l.gp >= 5)?.p100 ?? null;
-// the two traits lineup fit reads (season.js fitBonus): usage share and blocks per 36, from his last line
-export const fitTraits = (p) => { const l = lastLine(p); return l ? { use: usgOf(l), blk: l[IDX.blk] * P36 } : {}; };
+// the traits lineup fit reads (season.js fitBonus): usage share, blocks per 36 and defensive rebounds per
+// 100 possessions (K.box.line: dreb at 11), from his last line
+export const fitTraits = (p) => { const l = lastLine(p); return l ? { use: usgOf(l), blk: l[IDX.blk] * P36, dreb: l[11] } : {}; };
 const inches = (ht) => { const m = /^(\d+)-(\d+)$/.exec(ht || ''); return m ? 12 * +m[1] + +m[2] : null; };
 function rawChars(p) {
   const l = lastLine(p), pos = (p.pos || '')[0];

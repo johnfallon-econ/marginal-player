@@ -872,7 +872,7 @@ ${all.length > pool.length ? `<div class="row">${btn('famore', `Show more (${all
   },
   menu: () => `<div class="card"><h3>This game</h3><p>${esc(NAME(G.user))}, ${G.reveal ? 'the truth, the other clubs scouting' : G.hidden ? 'hidden talent' : `projections as the truth, the other clubs knowing it ${G.clubs === 'exact' ? 'exactly' : 'with their leanings'}`}, started ${SEASON(G.history[0]?.season ?? G.season)}. Saved in this browser after every step.</p>
 <div class="row">${btn('export', 'Export the save')}${btn('import', 'Import a save')}${btn('newgame', 'New game', '', 'warn')}</div>
-<p class="note">Lineup fit: ${G.fit === false ? 'off. A club is the sum of its players\' ratings, as on the rest of the site.' : 'on. Beyond the ratings, a club gains from its top usage man on the floor and its best shot-blocker, at the sizes the site\'s <a href="insight-does-fit-exist.html">fit study</a> found (about a seventh of the spread clubs get from talent).'}</p>${btn('fit', G.fit === false ? 'Turn lineup fit on' : 'Turn lineup fit off')}
+<p class="note">Lineup fit: ${G.fit === false ? 'off. A club is the sum of its players\' ratings, as on the rest of the site.' : 'on. Beyond the ratings, a club gains from its top usage man on the floor and its best shot-blocker, and loses when players alike on the defensive glass share the floor, at the sizes the site\'s <a href="insight-does-fit-exist.html">fit study</a> found (about a fifth of the spread clubs get from talent).'}</p>${btn('fit', G.fit === false ? 'Turn lineup fit on' : 'Turn lineup fit off')}
 <p class="note">Injury help: ${G.staffSigns === false ? 'off. Your club plays short when injuries pile up.' : 'on. When fewer than 13 of your men on standard deals are healthy, your staff signs the best free agent to a 10-day contract (past 15 under the hardship exception once four are out).'}</p>${btn('staff', G.staffSigns === false ? 'Let the staff sign injury help' : 'Stop the staff signing injury help', '', 'ghost')}</div>`,
 };
 // The front offices: who runs each club, his background, and his three fitted leanings
@@ -972,7 +972,7 @@ function newGame() {
 <details><summary>More options</summary>
 <label>Owner <select id="owner">${opt('random', 'Random', true)}${Object.entries(O.OWNERS).map(([k, o]) => opt(k, o.label)).join('')}</select></label>
 <label>Can you be fired? <select id="fire">${opt('realistic', 'Yes, as often as real GMs are', true)}${opt('never', 'Never')}</select></label>
-<label>Lineup fit <select id="fit">${opt('on', 'On: a dominant scorer and a rim protector count beyond their ratings', true)}${opt('off', 'Off: a club is the sum of its ratings')}</select></label>
+<label>Lineup fit <select id="fit">${opt('on', 'On: a dominant scorer, a rim protector and the mix on the defensive glass count beyond their ratings', true)}${opt('off', 'Off: a club is the sum of its ratings')}</select></label>
 <label>In an open book, other clubs <select id="clubs">${opt('lean', 'each value players their own way', true)}${opt('exact', 'all value players exactly as you see them')}</select></label></details>
 <div class="row"><button class="b" id="create">Start</button>${btn('import', 'Import a save')}</div></div>`;
 }

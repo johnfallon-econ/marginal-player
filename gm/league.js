@@ -183,7 +183,9 @@ export function projMinutes(G, ab, ps = G.teams[ab].roster.map((id) => G.players
 }
 export const teamNet = (G, ab, adj = (p) => p) => { const ps = G.teams[ab].roster.map((id) => G.players[id]).map(adj).filter(Boolean).map((p) => ({ ...p, play: p.rate })), em = projMinutes(G, ab, ps);
   return ps.reduce((a, p) => a + p.play * em.get(p.id) / 48, 0) + ST.scheme(G, ab)   // and his coach's scheme (staff.js)
-    + S.fitBonus(G.fit !== false ? G.K.fit : null, ps, (p) => (em.get(p.id) || 0) / 48); };   // and lineup fit, as the games play it
+    + S.fitBonus(G.fit !== false ? G.K.fit : null, ps, (p) => (em.get(p.id) || 0) / 48, fscale(G)); };   // and lineup fit, as the games play it
+const FS = new WeakMap();                             // the league's defensive-rebounding scale for fit, per season, as scale()
+const fscale = (G) => { const k = proj(G), c = FS.get(G); if (c?.k === k) return c.v; const v = S.fitScale(Object.values(G.teams).flatMap((T) => T.roster.map((id) => G.players[id]))); FS.set(G, { k, v }); return v; };
 // Wins at net n against the league (its clubs' nets, G.nets): each game's chance as the season engine
 // plays it, half of them at home, so projections are what the games produce
 export function winsAt(G, n, self) {
@@ -438,7 +440,7 @@ export function postseasonStart(G, r) {
   const K = G.K, res = G.cur;
   const stand = S.standings(G.teams, res.record, r);
   const nets = Object.fromEntries(Object.keys(G.teams).map((ab) => { const ps = G.teams[ab].roster.map((id) => G.players[id]).filter((p) => !p.contract?.twoWay), m = S.minutes(ps);
-    return [ab, S.net(ps) + ST.scheme(G, ab) + S.fitBonus(G.fit !== false ? G.K.fit : null, ps, (p) => m[ps.indexOf(p)] / 48)]; }));
+    return [ab, S.net(ps) + ST.scheme(G, ab) + S.fitBonus(G.fit !== false ? G.K.fit : null, ps, (p) => m[ps.indexOf(p)] / 48, fscale(G))]; }));
   G.po = S.postseasonStart(G.teams, res.record, stand, nets, K, r);
   G.po.stand = stand;
   G.phase = 'playoffs'; G.date = `${G.season + 1}-04-18`;
