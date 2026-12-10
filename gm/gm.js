@@ -186,8 +186,8 @@ export function offers(G, r, out = 1, path = 'away') {
 }
 
 // ---- the draft as a common-value auction ------------------------------------------------------
-// A prospect's talent is one value every club would like to know. The board misses it by the
-// scouts' error, G.scoutSd; the league's read (his rate) is what the board predicts of it, missing
+// A prospect's talent is one value every club would like to know. The board is the draft model's
+// projection (draft.js generateClass); the league's read (his rate) is what the board predicts of it, missing
 // by G.draft.hold over the class. Each GM starts from his own prior: that read plus a lean of his
 // own (sd LEAN, no news of the talent), held with the read's own spread; and he has his own
 // read of the talent, private, missing it by READ x his noise (both fixed for the draft). His

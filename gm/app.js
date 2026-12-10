@@ -989,7 +989,7 @@ document.addEventListener('change', (e) => { if (e.target.dataset.chg) ACT[e.tar
 async function data() { return (await fetch('gm/league.json')).json(); }
 // a save keeps its league; the model's constants (K) are the site's current ones, which the code expects
 // A save from before the clubs had their real GMs gets them now, on the season under way.
-const current = async (g) => { const d = await data(), G_ = { ...g, K: { ...d.league.const, ...d.cal } }; if (G_.draft) L.settleDraft(G_);
+const current = async (g) => { const d = await data(), G_ = { ...g, K: { ...d.league.const, ...d.cal }, draftData: d.league.draft }; if (G_.draft) L.settleDraft(G_);   // the draft's prospects too (composites)
   M.setDisc(G_.K);
   // a save from before owners drew their willingness to pay the tax (gm.js owner): each club's owner now,
   // its GM taking his tolerance from him -- a GM hired since had none, and every deal his club weighed was NaN; and a club's

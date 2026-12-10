@@ -49,8 +49,7 @@ export function newGame(L, cal, opts) {
     for (const T of Object.values(G.teams)) for (const id of T.roster) { const p = G.players[id]; if (!p.contract?.twoWay) { a += p.rate * p.mpg; w += p.mpg; } }
     G.centred = a / w;
     for (const p of Object.values(G.players)) { p.rate -= G.centred; p.talent -= G.centred; } }
-  G.names = L.names; G.draftData = { ...L.draft, slope: K.scoutSlope ?? 0 };   // the scouts' slope (calibrate-draft.js)
-  G.scoutSd = D.solveScoutSd({ ...L, draft: G.draftData }, r);
+  G.names = L.names; G.draftData = L.draft;
   GM.init(G, L, r);
   if (G.hidden) ST.init(G, r);                    // every club's scouts and analysts (staff.js)
   ST.initBench(G, L, r);                          // every club's head coach and head trainer (staff.js)
@@ -559,14 +558,14 @@ export function draftStart(G, r) {
   const first = [...lot, ...byRec.filter((ab) => playoff.has(ab))];
   const { order, created } = D.resolvePicks([D.frozenLast(first, year, G.picks), byRec], year, G.picks, G.swaps);
   Object.assign(G.picks, created);
-  const cls = D.generateClass({ names: G.names, draft: G.draftData }, s, r, G.scoutSd), pool = cls.filter((p) => !p.undrafted);
-  // the rest of the class, journeymen from the G League and abroad the draft usually passes over: on the
+  const cls = D.generateClass({ names: G.names, draft: G.draftData }, s, r), pool = cls.filter((p) => !p.undrafted);
+  // the rest of the class, the next 30 on the model's board, the draft usually passes over: on the
   // board too, and whoever goes unpicked joins the summer's market (draftEnd)
   const rest = cls.filter((q) => q.undrafted);
   for (const p of rest) { p.rate = G.hidden ? shrinkBoard(p, cls) : p.talent; p.se = 1.0; p.prior = 0; p.seen = G.K.priorMinutes; p.trend = (G.hidden ? G.K.trendHidden : G.K.dev.trend) * V.tsc(G.K, p.talent) * r.normal(); p.mpg = M.mpgFor(p.rate, G.K) * p.av; G.players[p.id] = p; }
   for (const p of pool) {
-    // hidden talent: the league sees the scouts' board, shrunk to what it predicts of talent over the
-    // whole class (journeymen too: they are on the board); else the truth
+    // hidden talent: the league sees the model's board, shrunk to what it predicts of talent over the
+    // whole class (the undrafted too: they are on the board); else the truth
     p.rate = G.hidden ? shrinkBoard(p, cls) : p.talent;
     // the growth the league expects by where the class had him (the slot his talent was drawn for)
     // and his talent; his own is his donor's
