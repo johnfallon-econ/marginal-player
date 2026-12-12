@@ -86,7 +86,7 @@ function pack(games, r) {
 // CALENDAR, as a share of the season (opening night Oct 21 to Apr 12, 173 days): group nights from
 // Nov 1 to Nov 28; then the knockouts on the last four game days before the Dec 15 stop (day 56,
 // league.js WINDOWS), so the update there can tell how the Cup went: the quarterfinals (the East's,
-// then the West's, at the higher seed), the semifinals and the final, the last two in Las Vegas
+// then the West's, at the higher seed), the semifinals and the final, the last two at a neutral site
 // with no home court. On a Cup night only Cup games are played.
 export const CUP = { len: 173, groups: [11, 38], stop: 56 };
 export function cupDraw(teams, prev, r) {
@@ -323,8 +323,8 @@ export function simDays(league, st, r, to = st.days.length) {
     const c = st.cup;
     if (c) cupNight(st, r);
     for (const [h, a] of st.days[st.d]) {
-      // a Cup knockout game is an ordinary game but for the place: the semifinals and the final are in
-      // Las Vegas, with no home court; the final counts nowhere but in the Cup
+      // a Cup knockout game is an ordinary game but for the place: the semifinals and the final are at
+      // a neutral site, with no home court; the final counts nowhere but in the Cup
       const k = c && koGame(c, st.d, h, a), fin = k?.round === 'final', lv = k && k.round !== 'qf';
       const margin = K.netScale * (strength(h, !fin) - strength(a, !fin)) + (lv ? 0 : K.hca) + K.sigma * r.normal();
       const m = Math.round(margin) || (margin > 0 ? 1 : -1);

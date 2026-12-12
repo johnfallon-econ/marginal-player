@@ -82,11 +82,15 @@ const NEXT = {
       !ok && btn('go', n < 14 ? 'Choose free agents' : 'Choose the cuts', n < 14 ? 'fa' : 'roster')];
   },
   season: () => {
+    const c = G.cur.cup, k = G.cur.cupStop;
+    if (k === 'sf' || k === 'final') return [`NBA Cup ${k === 'sf' ? 'semifinal' : 'final'}, on a neutral court: the ${esc(NAME(G.user))} against the ${esc(NAME(cupOpp(c, k)))}.${k === 'final' ? ' The final doesn’t count in the standings.' : ' It counts in the standings.'}`,
+      btn('cupgame', k === 'sf' ? 'Play the semifinal' : 'Play the final')];
     const w = G.cur.win, to = ['Sim to Dec 15', 'Sim to the trade deadline', 'Sim the rest of the season'][w];
     const rec = G.cur.record[G.user], n = std(me()).length, over = std(me()).filter((id) => !P(id).contract.tenDay).length;   // a 10-day man under the hardship exception may be a 16th
     if (over > 15) return [`You carry ${over} standard contracts after the trade: waive down to 15 before the next game.`, btn('autocut', 'Make the cuts for me'), btn('go', 'Choose the cuts', 'roster')];
     if (n < 13) return [`You carry ${n} standard contracts after the trade: sign up to 13 before the next game.`, btn('autofill', 'Sign the best left at the minimum'), btn('go', 'Choose free agents', 'fa')];
-    return [`${rec.w}-${rec.l} after ${rec.w + rec.l} games. ${w < 2 ? 'Clubs can trade until the deadline.' : G.date === C.seasonDates(G.season).deadline ? 'Today is the trade deadline: offers on the table can still be taken, and trades made; after this, no more.' : 'The deadline has passed.'}`, btn('sim', to)];
+    const lost = k === 'done' && w === 0 && [c.final, ...c.sf].find((g) => g && g.w && g.w !== G.user && (g.h === G.user || g.a === G.user));
+    return [`${lost ? `You lost the Cup ${lost.round === 'sf' ? 'semifinal' : 'final'} to the ${esc(NAME(lost.w))} by ${Math.abs(lost.m)}. ` : ''}${rec.w}-${rec.l} after ${rec.w + rec.l} games. ${w < 2 ? 'Clubs can trade until the deadline.' : G.date === C.seasonDates(G.season).deadline ? 'Today is the trade deadline: offers on the table can still be taken, and trades made; after this, no more.' : 'The deadline has passed.'}`, btn('sim', to)];
   },
   playoffs: () => {
     const po = G.po, x = mySeries();
@@ -147,11 +151,21 @@ const ACT = {
     G.ownerSay = O.opening(G);
   }),
   sim: () => step('Simulating', async () => {
-    const w = G.cur.win++, d = C.seasonDates(G.season), before = { ...G.cur.record[G.user], log: G.log.length, cup: !!G.cur.cup?.champion };
+    const w = G.cur.win++, d = C.seasonDates(G.season), before = G.cur.cupBefore || { ...G.cur.record[G.user], log: G.log.length, cup: !!G.cur.cup?.champion };
+    // into the Cup's semifinals: the sim stops before the semifinals, and the user plays his games there (cupgame)
+    const c = G.cur.cup;
+    if (w === 0 && c && !G.cur.cupStop) { L.simTo(G, r, c.ko.sf); if (c.qf.some((g) => g.w === G.user)) { G.cur.win = 0; G.cur.cupStop = 'sf'; G.cur.cupBefore = before; G.date = L.dayDate(G, c.ko.sf); return; } }
+    delete G.cur.cupBefore;
     if (w < 2) { L.seasonTo(G, r, L.WINDOWS[w].frac); G.date = d[L.WINDOWS[w].date]; await tradeWindow(G.date, L.TRADES[L.WINDOWS[w].date]); L.assignRoles(G); G.offers = X.offersFor(G); if (w === 1) { L.buyouts(G, r); G.ownerSay = O.deadline(G); } }
     else L.seasonTo(G, r, 1);
     G.news = news(before);
     if (w >= 2) { L.postseasonStart(G, r); G.offers = []; view = 'home'; }
+  }),
+  cupgame: () => step('NBA Cup', () => {
+    const c = G.cur.cup, k = G.cur.cupStop;
+    L.simTo(G, r, c.ko[k] + 1); G.date = L.dayDate(G, c.ko[k]);
+    const g = cupMine(c, k);
+    G.cur.cupStop = g.w === G.user && k === 'sf' ? 'final' : 'done'; G.cur.cupCheer = g.w === G.user ? k : null;
   }),
   pgame: () => { const x = mySeries(); S.seriesGame(x, G.po.nets, G.K, r); keepPace(x); save(); render(); },
   pseries: () => { const x = mySeries(); while (S.seriesGame(x, G.po.nets, G.K, r)); keepPace(x); save(); render(); },
@@ -331,7 +345,25 @@ ${capStrip()}
 <div class="tabs" role="navigation">${[...TABS.slice(0, 1), ...extra, ...TABS.slice(1)].map(([k, n]) => `<button data-act="go" data-arg="${k}"${view === k ? ' aria-current="page"' : ''}>${n}</button>`).join('')}</div>
 <section>${(VIEWS[view] || VIEWS.home)()}</section>${ui.card && P(ui.card) ? card(ui.card) : ''}`;
   const on = root().querySelector('.tabs [aria-current]'); if (on) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.offsetLeft - 16;   // a phone's one-row tabs: the open one in view
-  cheer();
+  cheer(); cupCheer();
+}
+// The Cup's neutral-site games, the user's: his semifinal or final (cupMine) and who he meets there (cupOpp,
+// before the night's game is drawn)
+const cupMine = (c, k) => (k === 'sf' ? c.sf : [c.final]).find((g) => g && (g.h === G.user || g.a === G.user));
+const cupOpp = (c, k) => k === 'sf'
+  ? c.qf.filter((g) => c.seeds[Object.keys(c.seeds).find((cf) => c.seeds[cf].includes(G.user))].includes(g.h)).map((g) => g.w).find((ab) => ab !== G.user)
+  : c.sf.map((g) => g.w).find((ab) => ab !== G.user);
+// A Cup semifinal or final won: its own moment, in the Cup's colours, smaller than a title's
+function cupCheer() {
+  const k = G.cur?.cupCheer;
+  if (!k) return;
+  delete G.cur.cupCheer; save();
+  const won = k === 'final', g = cupMine(G.cur.cup, k), opp = g.h === G.user ? g.a : g.h;
+  const cols = ['#7fd3cf', '#e6eef0', '#ff7a59', '#ffffff', '#2bb3a3', '#c0c9cf'];
+  const bits = Array.from({ length: won ? 120 : 50 }, (_, i) => `<i class="cf" style="left:${(i * 37) % 100}%;background:${cols[i % cols.length]};animation-duration:${2.2 + (i % 7) * 0.35}s;animation-delay:${(i % 13) * 0.12}s"></i>`).join('');
+  root().insertAdjacentHTML('beforeend', `<div class="cheer cup${won ? ' won' : ''}" role="dialog" aria-label="${won ? 'NBA Cup champions' : 'Cup semifinal won'}">${bits}<div class="cheer-c">${won ? '<div class="trophy">🏅</div>' : ''}
+<small>${won ? `${SEASON(G.season)} NBA Cup` : 'NBA Cup semifinal'}</small><h2>${won ? `The ${esc(NAME(G.user))} win the Cup` : `${esc(NAME(G.user))} reach the Cup final`}</h2>
+<p>${won ? `They beat the ${esc(NAME(opp))} by ${Math.abs(g.m)} in the final. The season goes on.` : `By ${Math.abs(g.m)} over the ${esc(NAME(opp))}. The final is next.`}</p>${btn('uncheer', won ? 'Back to the season' : 'On to the final')}</div></div>`);
 }
 // A series won, and the title (the Finals won): once each, a moment to enjoy it -- read off the
 // rounds played as well as the live series, as a round simmed whole has moved on before the page draws
@@ -543,7 +575,7 @@ const cupCard = (c, title = 'NBA Cup') => {
   const group = (conf, t, i) => `<div><h4>${GROUP(conf, i)}</h4><table class="t"><thead><tr><th>Team</th><th class="n">W-L</th><th class="n">+/-</th></tr></thead><tbody>
 ${t.map((x) => `<tr${x.ab === G.user ? ' class="me"' : ''}><td>${esc(NAME(x.ab))}</td><td class="n">${x.w}-${x.l}</td><td class="n">${x.pd > 0 ? '+' : ''}${x.pd}</td></tr>`).join('')}</tbody></table></div>`;
   const R = { qf: 'Quarterfinal', sf: 'Semifinal', final: 'Final' };
-  const games = ko.filter((g) => g.w).map((g) => `<li>${R[g.round]}: <b>${esc(NAME(g.w))}</b> beat ${esc(NAME(g.w === g.h ? g.a : g.h))} by ${g.by ?? Math.abs(g.m)}${g.round === 'qf' ? '' : ' (Las Vegas)'}</li>`).join('');
+  const games = ko.filter((g) => g.w).map((g) => `<li>${R[g.round]}: <b>${esc(NAME(g.w))}</b> beat ${esc(NAME(g.w === g.h ? g.a : g.h))} by ${g.by ?? Math.abs(g.m)}${g.round === 'qf' ? '' : ' (neutral site)'}</li>`).join('');
   return `<div class="card"><h3>${title}</h3>${c.champion ? `<p><b>${esc(NAME(c.champion))}</b> won the Cup.</p>` : ''}${games ? `<ul class="news">${games}</ul>` : ''}
 <div class="two">${['East', 'West'].map((conf) => `<div>${T[conf].map((t, i) => group(conf, t, i)).join('')}</div>`).join('')}</div>
 <p class="note">Each club plays its four group-mates once; the group winners and the best second-placed club in each conference go to the quarterfinals. Group and knockout games count in the standings, except the final. Ties: wins, then wins among the level clubs, then point differential.</p></div>`;
@@ -552,7 +584,7 @@ ${t.map((x) => `<tr${x.ab === G.user ? ' class="me"' : ''}><td>${esc(NAME(x.ab))
 const cupNews = (c) => {
   const ab = G.user, conf = G.teams[ab].conf, T = c.tables[conf], i = T.findIndex((t) => t.some((x) => x.ab === ab)), k = T[i].findIndex((x) => x.ab === ab), x = T[i][k];
   const fin = c.final, ru = fin.w === fin.h ? fin.a : fin.h;
-  return [`NBA Cup: the ${esc(NAME(c.champion))} won it, beating the ${esc(NAME(ru))} by ${Math.abs(fin.m)} in the final in Las Vegas.`,
+  return [`NBA Cup: the ${esc(NAME(c.champion))} won it, beating the ${esc(NAME(ru))} by ${Math.abs(fin.m)} in the final.`,
     `Your Cup: ${['1st', '2nd', '3rd', '4th', '5th'][k]} in ${GROUP(conf, i)} at ${x.w}-${x.l}; you ${cupFate(c, ab)}.`];
 };
 // one line of the moves log

@@ -320,9 +320,9 @@ export function seasonStart(G, r, decide = {}) {
   G.phase = 'season'; G.date = C.seasonDates(G.season).opening;
 }
 // a week at a time, so clubs short of bodies can sign help between weeks (shorthanded)
+export const simTo = (G, r, to) => { while (G.cur.d < to) { S.simDays(lg(G), G.cur, r, Math.min(G.cur.d + 7, to)); shorthanded(G, r); seasonMarket(G); } };
 export const seasonTo = (G, r, frac) => {
-  const to = Math.floor(G.cur.days.length * frac);
-  while (G.cur.d < to) { S.simDays(lg(G), G.cur, r, Math.min(G.cur.d + 7, to)); shorthanded(G, r); seasonMarket(G); }
+  simTo(G, r, Math.floor(G.cur.days.length * frac));
   if (frac <= WINDOWS[0].frac) grantDPE(G);                         // applications close Jan 15: by the Dec 15 stop
 };
 // In-season help, as real clubs sign it: a club down to fewer than 13 healthy men on standard deals
@@ -336,7 +336,7 @@ export const seasonTo = (G, r, frac) => {
 // staff does it for him unless he turns it off (G.staffSigns).
 const TEN = 5;
 // the calendar day of game day d: the schedule's days spread evenly from opening night to the season's end
-const dayDate = (G, d) => { const { opening, seasonEnd } = C.seasonDates(G.season), a = Date.parse(opening), b = Date.parse(seasonEnd);
+export const dayDate = (G, d) => { const { opening, seasonEnd } = C.seasonDates(G.season), a = Date.parse(opening), b = Date.parse(seasonEnd);
   return new Date(a + Math.round((d / G.cur.days.length) * (b - a) / 864e5) * 864e5).toISOString().slice(0, 10); };
 export function shorthanded(G, r) {
   const st = G.cur, s = G.season, F = fig(G, s), P = G.players, date = dayDate(G, st.d);
