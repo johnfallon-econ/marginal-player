@@ -21,76 +21,69 @@
 <div class="wrap"><main>
 <nav class="methrail" aria-label="Methodology sections"><span class="on">Player value</span><a href="methodology-draft.html">Draft model</a><a href="methodology-trade.html">Pricing trades</a></nav><img class="meth-fig" src="art/f/scale.webp" alt="A basketball weighed against a stack of coins" width="720" height="598" loading="lazy">
 <h1>Determining a player’s value</h1>
-<p class="lede">Determining a player’s value involves three stages. First, we must quantify
-the player’s contribution to their team’s run-rate. This gives us our measure of mPM.
-Second, we need to convert that run-rate into a measure of wins, which produces mWAR.
-Third, we must determine the implicit price a team will pay for a given number of
-additional wins. In each case, we rely on various inputs and assumptions that are fixed,
-but not learned from the data. These are detailed below, along with some caveats.</p>
+<p class="lede">There are three steps to assessing a player’s value. Firstly, we calculate how much
+a player affects his team’s run rate (points scored less points conceded, per 100 possessions) –
+providing us with a value for mPM. Secondly, we then transform this run rate into wins (producing
+mWAR). Finally, we identify the price that teams will pay to obtain extra wins. At each step we rely
+on a range of inputs and assumptions that we fix, rather than learn from the data. Details of these
+are provided below, along with some caveats.</p>
 
-<p>As outlined, quantifying a player’s impact requires estimating their effect on their
-team’s run-rate. There are several decisions to be made in this process, including the
-degree of pooling of historical data, the regularization applied, and the extent of
-empirical-Bayesian shrinkage. All are specified explicitly in the code and described below.
-Of course, each decision will lead to sub-optimal results.</p>
+<p>As noted above, to assess a player’s influence we need to estimate how he affects his team’s
+run rate. Several choices need to be made when performing this analysis – for example, how to pool
+past data, how much to regularize and how far to shrink estimates using empirical Bayes. All of these
+options are clearly defined in the code (and described below). None of these choices is perfect.</p>
 
 <h2>1. Impact: regularized adjusted plus-minus</h2>
 
-<p>We begin with the concept of a <strong>stint</strong>. A stint is defined by the 10
-players who comprise a team at any given moment, and so spans from one change to the next.
-If a given stint <em>s</em> has run-rate <em>y<sub>s</sub></em> (per 100 possessions), we
-can define a regressor <em>x<sub>s</sub></em> with 1 if the i-th player is on the home
-team, -1 if away, and 0 otherwise. We then apply a regularized (ridge) regression:</p>
+<p>A ‘<strong>stint</strong>’ refers to the 10 players on the floor (five per side) during a period of
+time – from one substitution to the next. For a stint <em>s</em> with run rate <em>y<sub>s</sub></em> (per
+100 possessions), we can construct a regressor <em>x<sub>s</sub></em> which takes the value 1, −1 or 0 for
+the i-th player, depending on whether he is playing for the home team, the away team or neither. We
+then perform a regularized (ridge) regression:</p>
 
 <div class="eqn">θ̂ = argmin<sub>θ</sub>  Σ<sub>s</sub> p<sub>s</sub> · (y<sub>s</sub> − x<sub>s</sub>′θ)²  +  λ‖θ‖²</div>
 
-<p>with <em>p<sub>s</sub></em> denoting the number of possessions in that stint, estimated
-from the duration in 24 s per possession. The regularization parameter λ is
-given by the robust estimate of the residual variance of the OLS fit / 4,
-implying that the prior variance on each player’s effect is 4 (pts/100)².
-If there are fewer than 300 total possessions contributed by a player in the
-relevant pooling period, their variable is combined with other similarly-inactive teammates.
-Furthermore, the ridge solution is constrained to have a weighted (by possession) mean of 0.
-Regularization is critical: if many teammates play together frequently, OLS will simply
-assign one a very large coefficient and the others correspondingly smaller ones. By
-shrinking towards 0, we encode the reasonable belief that we know little about inactive
-players.</p>
+<p>where <em>p<sub>s</sub></em> is the number of possessions for stint <em>s</em> (estimated from the
+length of the stint at 24 s per possession). The value of λ is a robust estimate of the
+residual variance from an OLS regression divided by 4 – hence giving a prior variance of
+4 (pts/100)² on each player’s effect. Players who contribute fewer than 300 total
+possessions in the relevant pooling period are merged with other inactive teammates. Finally, the ridge
+solution is restricted to have a (possession-weighted) average of zero. Without regularization, OLS will
+allocate a single large coefficient to one player (among several who often play together) and smaller
+coefficients to the rest. Shrinking towards zero expresses our (reasonable) lack of knowledge about
+inactive players.</p>
 
-<p><strong>Multi-season pooling.</strong> Given the limited number of possessions in a
-single season, we extend the pooling to <em>L</em> = 4 seasons surrounding the
-focus season <em>T</em>. The contribution of a stint in season <em>t</em> is scaled by
-<em>δ</em><sup>|t−T|</sup>, <em>δ</em> = 0.7, such that recent basketball is weighted
-most heavily, but more distant basketball retains some influence.</p>
+<p><strong>Multi-season pooling.</strong> To overcome the small number of possessions available in
+any one season, we pool data across <em>L</em> = 4 seasons both before and after the target season
+(<em>T</em>). Data from season <em>t</em> is weighted by <em>δ</em><sup>|t−T|</sup> (<em>δ</em> = 0.7), so that more
+recent basketball receives the greatest weight – although data from older seasons still has some
+influence.</p>
 
-<p>There are two variants of this “pooling period”. The “<strong>symmetric</strong>” period
-extends L seasons before and after the focus season, i.e. <em>T−L</em> … <em>T+L</em>, and
-incorporates subsequent seasons. This will give the most reliable assessment of a player’s
-true value in a given season, suitable for populating the site’s main display of player
-values. The “<strong>backward</strong>” period runs from <em>T−L</em> … <em>T</em>, and
-contains only data generated up to the end of season T. Combining these two periods
-inappropriately can create an illusion of out-of-sample predictive power.</p>
+<p>Two different types of ‘pooling period’ exist. The first (<strong>symmetric</strong>) pools data from
+L seasons before and after the target season (<em>T−L</em> … <em>T+L</em>). This provides the most accurate
+estimate of a player’s value for a particular season – and is appropriate for displaying players’ values
+on our website. The second (<strong>backward</strong>) pooling period covers seasons <em>T−L</em> … <em>T</em> and
+only includes data up to the end of season T. Mixing up the two can make a model look as if it predicts
+out of sample when it does not.</p>
 
-<p><strong>Standard errors by wild-cluster bootstrap.</strong> To obtain standard errors,
-we perform a wild cluster bootstrap of the residuals, with 400 draws and
-clustering at the game level. These will be used in the next stage to scale the magnitude
-of the player’s estimated effect.</p>
+<p><strong>Standard errors by wild-cluster bootstrap.</strong> We carry out a wild cluster bootstrap
+(with 400 draws) on the residuals, clustered at game level. The resulting standard errors are then
+used in the next step to decide how far to shrink each player’s estimated effect.</p>
 
-<p><strong>Empirical-Bayes shrinkage toward a box-score prior.</strong> Finally, each
-player’s effect is empirically Bayes-shrunk towards a ‘prior’ estimate based on their
-box-score output. Specifically, we train a gradient boosted model (out-of-fold by season)
-to predict a player’s pooled stint-based mPM from their average per-100 box stats. Let
-m̂(box<sub>i</sub>) denote the out-of-fold prediction, and B<sub>i</sub> the corresponding
-weight on that:</p>
+<p><strong>Empirical-Bayes shrinkage toward a box-score prior.</strong> Finally, each player’s effect
+is shrunk (using empirical Bayes) towards a ‘prior’ estimate derived from his box score statistics. We
+fit a gradient boosting model (out-of-fold by season) to predict a player’s pooled stint-based mPM from
+his average per-100 box score stats. Let m̂(box<sub>i</sub>) represent the out-of-fold prediction and
+B<sub>i</sub> the weight placed on it:</p>
 
 <div class="eqn">θ̃<sub>i</sub> = B<sub>i</sub> · m̂(box<sub>i</sub>) + (1 − B<sub>i</sub>) · θ̂<sub>i</sub>,   B<sub>i</sub> = σ̂<sub>i</sub>² ⁄ (σ̂<sub>i</sub>² + τ̂²)</div>
 
-<p>Here σ̂<sub>i</sub> is the (wild cluster) SE and τ̂² is the estimated variance of true mPM
-around the box-score prior across the player population. As noted, since the former is driven by the multi-season
-pool, B<sub>i</sub> will not vary strongly with a player’s playing time in a given season.
-Averaged over the published list of player mPMs, we find B<sub>i</sub>=0.45 for players under 10 min per game, 0.47 for 10&ndash;20, 0.42 for 20&ndash;30 and 0.37 for 30+. We
-adjust the published values each season so that they average to 0, weighted by players’
-playing time. The value θ̃<sub>i</sub> is then the quantity used throughout the rest of the
-site.</p>
+<p>σ̂<sub>i</sub> represents the (wild cluster) SE and τ̂² is the estimate of the variance of true mPMs
+around the box-score prior (across players). Because σ̂<sub>i</sub> comes from the multi-season pool,
+B<sub>i</sub> does not vary greatly with a player’s minutes in any particular season. Across the published
+set of player mPMs we find B<sub>i</sub> = 0.45 for players under 10 min per game, 0.47 for 10&ndash;20, 0.42 for 20&ndash;30 and 0.37 for 30+. Each season we re-center the published player mPMs so
+that they average to zero (weighted by minutes played). θ̃<sub>i</sub> is then used for all further analysis
+on the site.</p>
 
 <p><strong>Two priors, not one.</strong> It is important to note that the above prior is
 relatively sparse compared to what is available to us when generating the published
