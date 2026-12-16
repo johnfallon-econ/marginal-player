@@ -578,5 +578,5 @@ const kind=g>=3?'strongly risk-averse':g>=1.5?'risk-averse':g>=1?'log-utility':'
 let raf=0,tmo=0;const kick=()=>{if(CURRENT_YEAR==='ALL'){clearTimeout(tmo);tmo=setTimeout(reorder,140);}
 else if(!raf)raf=requestAnimationFrame(()=>{raf=0;reorder();});};sl.addEventListener('input',()=>{RISK_G=parseFloat(sl.value);describe(RISK_G);kick();});bsl.addEventListener('input',()=>{RISK_B=parseFloat(bsl.value);if(bval)bval.textContent='$'+RISK_B+'M';describe(RISK_G);kick();});const ssl=document.getElementById('slotslider'),sval=document.getElementById('slotval');ssl.value=EVAL_SLOT;sval.textContent='#'+EVAL_SLOT;ssl.addEventListener('input',()=>{sval.textContent='#'+ssl.value;});ssl.addEventListener('change',()=>{EVAL_SLOT=parseInt(ssl.value,10);sval.textContent='#'+EVAL_SLOT;describe(RISK_G);if(CURRENT_YEAR==null)return;const list=CURRENT_YEAR==='ALL'?ALL_PLAYERS:DATA.classes[String(CURRENT_YEAR)].players;warm(list).then(reorder);});describe(RISK_G);})();need([2026]).then(()=>warm(DATA.classes['2026'].players)).then(()=>render(2026));</script>
 
-</main></body>
+</main><script data-goatcounter="https://marginalplayer.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body>
 </html>
