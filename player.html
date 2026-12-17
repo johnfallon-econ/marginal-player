@@ -294,6 +294,8 @@ function drawPlayer(id) {
     ["Biggest surplus", best ? "$" + best[8].toFixed(0) + "M" : "—",
      best && best[8] > 0 ? "up" : "", best ? best[0] : ""]);
 
+  if (c.now) tiles.unshift(["Rating now", pm(c.now.pm), "",
+    `mPM, ${c.now.g} games in · ${pm(c.now.pre)} before the season`]);
   $("#tiles").innerHTML = tiles.map(([k, v, cls, sub]) =>
     `<div class="tile"><div class="k">${k}</div><div class="v ${cls}">${v}</div>`
     + (sub ? `<div class="sub">${sub}</div>` : "") + `</div>`).join("");
