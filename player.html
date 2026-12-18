@@ -21,11 +21,14 @@
 <div class="wrap"><main>
 <nav class="methrail secrail" aria-label="Players pages"><a href="season-so-far.html">Season so far</a><a href="players.html">By season</a><span class="on" aria-current="page">Careers</span></nav>
 
-<div class="p-head"><figure class="p-art" id="part" hidden></figure><div>
+<div class="pp-hero" id="phero"><figure class="p-art pp-art" id="part" hidden></figure><div class="pp-id">
+<div class="pp-eyebrow" id="peyebrow" hidden></div>
 <h1 id="pname">Players</h1>
 <p class="lede" id="plede">Career value season by season — what a player produced, what he was
 paid, and the gap between them. Production is Marginal WAR (mWAR), in wins; Marginal Plus Minus (mPM)
 is his level per 100 possessions.</p>
+<div class="pp-rule" id="prule" hidden></div>
+<div class="pp-big" id="pbig" hidden></div>
 </div></div>
 
 <div id="finder">
@@ -48,21 +51,29 @@ is his level per 100 possessions.</p>
 </div>
 
 <div id="detail" style="display:none">
-  <div class="tiles" id="tiles"></div>
-  <div class="chart">
+  <div class="pp-tiles" id="tiles"></div>
+  <div class="pp-strip" id="strip"></div>
+  <div class="pp-now" id="nowblock" hidden></div>
+  <section class="pp-card">
+    <div class="pp-chead"><h2>Career Trajectory</h2>
+      <div class="pp-pills" id="pills" role="group" aria-label="Measure"></div></div>
     <div id="svg"></div>
-    <div class="legend">
-      <span><i style="background:#213555"></i>Market value</span>
-      <span><i style="background:var(--axis-soft)"></i>Salary</span>
-      <span><i class="fill" style="background:rgba(255,107,0,.22)"></i>Value over salary</span>
+    <div class="legend" id="clegend"></div>
+  </section>
+  <div class="pp-grid">
+    <div>
+      <h2>Season-by-Season Performance</h2>
+      <div class="tablewrap pp-table"><table>
+      <thead><tr><th>Season</th><th>Team</th><th>Age</th><th>G</th><th>MPG</th>
+      <th><abbr title="Marginal WAR">mWAR</abbr></th><th><abbr title="Marginal Plus Minus, per 100 possessions">mPM</abbr></th><th>Market Value</th><th>Salary</th>
+      <th>Surplus</th></tr></thead>
+      <tbody id="crows"></tbody>
+      </table></div>
+      <p class="pp-unit">Market value, salary and surplus in millions of dollars.</p>
     </div>
+    <aside class="pp-rank" id="prank"></aside>
   </div>
-  <div class="tablewrap" style="margin-top:22px"><table>
-  <thead><tr><th>Season</th><th>Team</th><th>Age</th><th>G</th><th>MPG</th>
-  <th><abbr title="Marginal WAR">mWAR</abbr></th><th><abbr title="Marginal Plus Minus, per 100 possessions">mPM</abbr></th><th>Market Value ($M)</th><th>Salary ($M)</th>
-  <th>Value Over Salary ($M)</th></tr></thead>
-  <tbody id="crows"></tbody>
-  </table></div>
+  <div class="pp-take" id="ptake"></div>
   <p style="margin-top:18px"><a class="plink" href="player.html">&larr; All players</a></p>
 </div>
 
@@ -161,62 +172,114 @@ document.querySelectorAll("th[data-ck]").forEach(th => {
   };
 });
 
-// Value and salary on one axis, with the gap between them filled. The filled
-// area IS the thesis: it is widest on rookie deals and collapses at the max.
-function chart(rows) {
-  const W = 780, H = 300, L = 54, R = 14, T = 16, B = 34;
+// THE CAREER TRAJECTORY: what he has done, then what the model projects over the contract he is on. Four
+// measures; the two in dollars carry the projection's 80% band (the Value Board's own), the two in wins and
+// rating carry the projected line alone. Past is solid, projection dashed with open points, so the two are never
+// read as one record.
+const TEAMN = {ATL:"Atlanta Hawks",BOS:"Boston Celtics",BRK:"Brooklyn Nets",BKN:"Brooklyn Nets",CHO:"Charlotte Hornets",CHA:"Charlotte Hornets",
+  CHI:"Chicago Bulls",CLE:"Cleveland Cavaliers",DAL:"Dallas Mavericks",DEN:"Denver Nuggets",DET:"Detroit Pistons",GSW:"Golden State Warriors",
+  HOU:"Houston Rockets",IND:"Indiana Pacers",LAC:"Los Angeles Clippers",LAL:"Los Angeles Lakers",MEM:"Memphis Grizzlies",MIA:"Miami Heat",
+  MIL:"Milwaukee Bucks",MIN:"Minnesota Timberwolves",NOP:"New Orleans Pelicans",NYK:"New York Knicks",OKC:"Oklahoma City Thunder",
+  ORL:"Orlando Magic",PHI:"Philadelphia 76ers",PHO:"Phoenix Suns",PHX:"Phoenix Suns",POR:"Portland Trail Blazers",SAC:"Sacramento Kings",
+  SAS:"San Antonio Spurs",TOR:"Toronto Raptors",UTA:"Utah Jazz",WAS:"Washington Wizards"};
+const mny = v => { if (v === null || v === undefined) return "—"; const a = Math.abs(v), sg = v < 0 ? "−" : "";
+  return a >= 1000 ? sg + "$" + (a / 1000).toFixed(1) + "B" : a >= 10 ? sg + "$" + a.toFixed(0) + "M" : sg + "$" + a.toFixed(1) + "M"; };
+const ord = n => { const t = n % 100, u = n % 10; return n + (t >= 11 && t <= 13 ? "th" : u === 1 ? "st" : u === 2 ? "nd" : u === 3 ? "rd" : "th"); };
+const plain = v => { const r = Math.round(v * 10) / 10; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(1); };
+const sLab = y => y + "-" + String(y + 1).slice(2);
+const MEAS = {
+  val: {name: "Market Value", h: r => r[6], p: q => q[1], lo: q => q[2], hi: q => q[3], f: mny, band: true},
+  sur: {name: "Value Over Salary", h: r => r[8], p: q => q[4] === null ? null : q[1] - q[4], lo: q => q[2] - q[4], hi: q => q[3] - q[4], f: mny, band: true},
+  war: {name: "mWAR", h: r => r[5], p: q => q[5], f: v => v.toFixed(1)},
+  pm: {name: "mPM", h: r => r[10], p: q => q[6], f: plain},
+};
+let CUR = null, METRIC = "val";
+function trajectory(c, metric) {
+  const M = MEAS[metric], W = 780, H = 340, L = 62, R = 22, T = 30, B = 38;
   const iw = W - L - R, ih = H - T - B;
-  const vals = rows.flatMap(r => [r[6], r[7]]).filter(v => v !== null);
-  const hi = Math.max(10, ...vals) * 1.08;
-  const x = i => L + (rows.length === 1 ? iw / 2 : i * iw / (rows.length - 1));
-  const y = v => T + ih - (v / hi) * ih;
-
+  const hist = c.s.map(r => ({lab: r[0], y: M.h(r), sal: r[7], proj: false}));
+  const pj = (c.pj || []).filter(q => M.p(q) !== null && M.p(q) !== undefined)
+    .map(q => ({lab: sLab(q[0]), y: M.p(q), lo: M.lo ? M.lo(q) : null, hi: M.hi ? M.hi(q) : null, sal: q[4], proj: true}));
+  const pts = hist.concat(pj), n = pts.length;
+  const ys = pts.flatMap(d => [d.y, d.lo, d.hi]).filter(v => v !== null && v !== undefined);
+  if (metric === "val") pts.forEach(d => { if (d.sal !== null && d.sal !== undefined) ys.push(d.sal); });
+  let lo = Math.min(0, ...ys), hi = Math.max(M.f === mny ? 10 : 1, ...ys);
+  const pad = (hi - lo) * 0.08; hi += pad; if (lo < 0) lo -= pad;
+  const x = i => L + (n === 1 ? iw / 2 : i * iw / (n - 1));
+  const y = v => T + ih - ((v - lo) / (hi - lo)) * ih;
+  const fmtT = v => M.f === mny ? mny(v).replace(".0", "") : M.f(v);
   let g = "";
-  const ticks = 4;
-  for (let k = 0; k <= ticks; k++) {
-    const v = hi * k / ticks, yy = y(v);
-    g += `<line x1="${L}" y1="${yy}" x2="${W - R}" y2="${yy}" stroke="#eef1f5"/>`
-       + `<text x="${L - 9}" y="${yy + 4}" text-anchor="end" font-size="10" fill="var(--axis)">${v >= 999.5 ? "$" + (v / 1000).toFixed(1) + "B" : "$" + v.toFixed(0) + "M"}</text>`;
+  for (let k = 0; k <= 4; k++) {
+    const v = lo + (hi - lo) * k / 4, yy = y(v);
+    g += `<line x1="${L}" y1="${yy}" x2="${W - R}" y2="${yy}" stroke="#e6e9ee"/>`
+       + `<text x="${L - 9}" y="${yy + 4}" text-anchor="end" font-size="11" fill="var(--axis)">${fmtT(v)}</text>`;
   }
-  rows.forEach((r, i) => {
-    if (rows.length > 12 && i % 2) return;
-    g += `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" font-size="10" fill="var(--axis)">${r[0].slice(2)}</text>`;
-  });
-
-  // Surplus band, drawn only across runs where salary is known and value leads.
-  let band = "";
-  let run = [];
-  const flush = () => {
-    if (run.length > 1) {
-      const top = run.map(p => `${x(p.i)},${y(p.v)}`).join(" ");
-      const bot = run.slice().reverse().map(p => `${x(p.i)},${y(p.s)}`).join(" ");
-      band += `<polygon points="${top} ${bot}" fill="rgba(255,107,0,.22)"/>`;
+  if (lo < 0) g += `<line x1="${L}" y1="${y(0)}" x2="${W - R}" y2="${y(0)}" stroke="#9aa6b5"/>`;
+  const step = n > 14 ? 2 : 1;
+  pts.forEach((d, i) => { if (i % step === 0)
+    g += `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" font-size="11" fill="var(--axis)">${d.lab.replace("-", "–")}</text>`; });
+  const nh = hist.length;
+  // the projection's own region, labelled, so the dashed part is not mistaken for a record
+  let proj = "";
+  if (pj.length) {
+    const x0 = x(nh - 1);
+    proj += `<rect x="${x0}" y="${T}" width="${W - R - x0}" height="${ih}" fill="rgba(33,53,85,.045)"/>`
+          + `<line x1="${x0}" y1="${T}" x2="${x0}" y2="${T + ih}" stroke="#9aa6b5" stroke-dasharray="3 3"/>`
+          + `<text x="${x0 + 8}" y="${T + 14}" font-size="11" font-style="italic" fill="var(--axis)">Projected</text>`;
+    if (M.band) {
+      const up = pj.map((d, k) => `${x(nh + k)},${y(d.hi)}`).join(" ");
+      const dn = pj.slice().reverse().map((d, k) => `${x(n - 1 - k)},${y(d.lo)}`).join(" ");
+      const lastH = hist[nh - 1].y;
+      proj += `<polygon points="${x(nh - 1)},${y(lastH === null ? pj[0].y : lastH)} ${up} ${dn}" fill="rgba(33,53,85,.13)"/>`;
     }
-    run = [];
-  };
-  rows.forEach((r, i) => {
-    if (r[7] === null || r[6] <= r[7]) { flush(); return; }
-    run.push({ i, v: r[6], s: r[7] });
-  });
-  flush();
-
-  const line = (idx, color, dash) => {
+  }
+  // area under the record, anchored to the baseline
+  const base = y(Math.max(lo, 0));
+  let area = "", seg = [];
+  const flush = () => { if (seg.length > 1) area += `<polygon points="${seg.map(i => x(i) + "," + y(hist[i].y)).join(" ")} ${x(seg[seg.length - 1])},${base} ${x(seg[0])},${base}" fill="rgba(255,107,0,.16)"/>`; seg = []; };
+  hist.forEach((d, i) => { if (d.y === null) flush(); else seg.push(i); }); flush();
+  const path = (idxs, dash) => { let d = "", pen = false;
+    idxs.forEach(i => { const v = pts[i].y; if (v === null) { pen = false; return; }
+      d += (pen ? " L" : " M") + x(i) + "," + y(v); pen = true; });
+    return `<path d="${d}" fill="none" stroke="#0d1b2a" stroke-width="2.4" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`; };
+  const hIdx = hist.map((_, i) => i);
+  let lines = path(hIdx);
+  if (pj.length) {
+    const j = []; for (let i = nh - 1; i < n; i++) j.push(i);
+    lines += path(j, "6 4");
+  }
+  let salary = "";
+  if (metric === "val") {
     let d = "", pen = false;
-    rows.forEach((r, i) => {
-      const v = r[idx];
-      if (v === null) { pen = false; return; }
-      d += (pen ? " L" : " M") + `${x(i)},${y(v)}`;
-      pen = true;
-    });
-    return `<path d="${d}" fill="none" stroke="${color}" stroke-width="2"`
-         + (dash ? ` stroke-dasharray="${dash}"` : "") + `/>`;
-  };
-  const dots = rows.map((r, i) =>
-    `<circle cx="${x(i)}" cy="${y(r[6])}" r="3" fill="#213555"/>`).join("");
-
-  $("#svg").innerHTML =
-    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Market value and salary by season">`
-    + g + band + line(7, "var(--axis-soft)", "4 3") + line(6, "#213555") + dots + `</svg>`;
+    pts.forEach((p, i) => { if (p.sal === null || p.sal === undefined) { pen = false; return; }
+      d += (pen ? " L" : " M") + x(i) + "," + y(p.sal); pen = true; });
+    salary = `<path d="${d}" fill="none" stroke="var(--axis-soft)" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+  }
+  const dots = pts.map((d, i) => d.y === null ? "" :
+    `<circle cx="${x(i)}" cy="${y(d.y)}" r="${d.proj ? 4 : 4.5}" fill="${d.proj ? "#fff" : "#0d1b2a"}" stroke="#0d1b2a" stroke-width="2">`
+    + `<title>${d.lab}${d.proj ? " (projected)" : ""}: ${M.f(d.y)}</title></circle>`).join("");
+  // the career high, called out on the record
+  let note = "";
+  const rec = hist.map((d, i) => [d.y, i]).filter(a => a[0] !== null);
+  if (rec.length > 1) {
+    const [bv, bi] = rec.reduce((a, b) => (b[0] > a[0] ? b : a));
+    const left = x(bi) > W * 0.6 || bi === nh - 1;
+    note = `<text x="${x(bi) + (left ? -10 : 10)}" y="${y(bv) - 12}" text-anchor="${left ? "end" : "start"}" font-size="11.5" font-style="italic" fill="var(--ink)">Career high ${M.f(bv)}</text>`;
+  }
+  $("#svg").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${M.name} by season, with projection">`
+    + g + proj + area + salary + lines + dots + note + `</svg>`;
+  $("#clegend").innerHTML =
+    `<span><i style="background:#0d1b2a"></i>${M.name}</span>`
+    + (metric === "val" ? `<span><i style="background:var(--axis-soft)"></i>Salary</span>` : "")
+    + `<span><i class="fill" style="background:rgba(255,107,0,.3)"></i>Past seasons</span>`
+    + (pj.length ? `<span><i style="background:repeating-linear-gradient(90deg,#0d1b2a 0 5px,transparent 5px 8px)"></i>Projected${M.band ? ", 80% band" : ""}</span>` : "");
+}
+function drawPills(c) {
+  const ks = Object.keys(MEAS).filter(k => c.s.some(r => MEAS[k].h(r) !== null && MEAS[k].h(r) !== undefined));
+  if (!ks.includes(METRIC)) METRIC = ks[0];
+  $("#pills").innerHTML = ks.map(k => `<button type="button" class="${k === METRIC ? "on" : ""}" aria-pressed="${k === METRIC}" data-m="${k}">${MEAS[k].name}</button>`).join("");
+  $("#pills").querySelectorAll("button").forEach(b => b.onclick = () => { METRIC = b.dataset.m; drawPills(c); });
+  trajectory(c, METRIC);
 }
 
 // Own-property check, not truthiness. `?id=constructor` (or toString, valueOf,
@@ -253,59 +316,77 @@ function drawPlayer(id) {
   }
   const first = c.s[0], last = c.s[c.s.length - 1];
   document.title = c.nm + " — The Marginal Player";
-  $("#plede").textContent =
-    `${first[0]} to ${last[0]} · ${c.s.length} season${c.s.length > 1 ? "s" : ""} in range`;
-
-  const peak = c.s.reduce((a, b) => (b[5] > a[5] ? b : a));
-  const best = c.s.filter(r => r[8] !== null)
-                  .reduce((a, b) => (a === null || b[8] > a[8] ? b : a), null);
-
-  // A career total rewards longevity and a single peak season rewards one lucky
-  // draw. Neither answers "how good was he, typically" or "how good was he at
-  // his best" — so report the mean and a three-year peak alongside them.
   const n = c.s.length;
-
-  // peak3 is computed once in site_build.py and shipped on the career record, so
-  // this tile and the career board's "Peak 3-Year" column are the same number
-  // by construction rather than by two implementations agreeing.
-
-  // Surplus is null for seasons with no salary on record, so the mean is over
-  // PAID seasons and says how many it used — otherwise a player with two priced
-  // seasons out of fourteen reads like a career rate.
   const paid = c.s.filter(r => r[8] !== null);
-  const surAvg = c.suravg;
+  const peak = c.s.reduce((a, b) => (b[5] > a[5] ? b : a));
+  const best = paid.reduce((a, b) => (a === null || b[8] > a[8] ? b : a), null);
+  const tm = c.tm || last[1];
+  const eb = $("#peyebrow");
+  eb.hidden = !tm; eb.textContent = TEAMN[tm] || tm || "";
+  $("#plede").textContent = `${first[0].replace("-", "–")} to ${last[0].replace("-", "–")} · ${n} season${n > 1 ? "s" : ""}`;
+  $("#plede").className = "pp-sub";
 
-  const tiles = [
-    ["Career mWAR", c.tot.toFixed(1), "", `${n} season${n > 1 ? "s" : ""}`],
-    ["Career mPM", pm(c.pm), "", "minutes-weighted"],
-    ["Value per season", c.avg.toFixed(1), "", "mean"],
-    ["Peak season", peak[5].toFixed(1), "", peak[0]],
-  ];
-  // seasons are "2010-11", so the closing year is slice(5) — slice(2) rendered
-  // the span as "2008–10-11"
-  if (c.p3 !== null) tiles.push(["Peak 3-year", c.p3.toFixed(1), "",
-                      `${c.p3s[0].slice(0, 4)}–${c.p3s[1].slice(5)}`]);
-  tiles.push(
-    ["Career value over salary", c.sur === null ? "—" : "$" + c.sur.toFixed(0) + "M",
-     c.sur !== null && c.sur > 0 ? "up" : "", c.sur === null ? "no salary on record"
-       : `${paid.length} priced season${paid.length > 1 ? "s" : ""}`],
-    ["Surplus per season", surAvg === null ? "—" : "$" + surAvg.toFixed(1) + "M",
-     surAvg !== null && surAvg > 0 ? "up" : "", surAvg === null ? "" : "mean, priced seasons"],
-    ["Biggest surplus", best ? "$" + best[8].toFixed(0) + "M" : "—",
-     best && best[8] > 0 ? "up" : "", best ? best[0] : ""]);
+  // where he stands among every career in the index (1999-2025): percentile and rank on one measure
+  const col = {tot: 5, pm: 10, pk: 7, sur: 9};
+  const stand = (k, v) => { if (v === null || v === undefined) return null;
+    const vs = IDX.map(r => r[col[k]]).filter(z => z !== null && z !== undefined);
+    const below = vs.filter(z => z < v).length, above = vs.filter(z => z > v).length;
+    return {pct: Math.floor(100 * below / Math.max(vs.length - 1, 1)), rank: above + 1, of: vs.length}; };
+  const S = {tot: stand("tot", c.tot), pm: stand("pm", c.pm), pk: stand("pk", c.pk), sur: stand("sur", c.sur)};
 
-  if (c.now) tiles.unshift(["Rating now", pm(c.now.pm), "",
-    `mPM, ${c.now.g} games in · ${pm(c.now.pre)} before the season`]);
-  $("#tiles").innerHTML = tiles.map(([k, v, cls, sub]) =>
-    `<div class="tile"><div class="k">${k}</div><div class="v ${cls}">${v}</div>`
-    + (sub ? `<div class="sub">${sub}</div>` : "") + `</div>`).join("");
+  // the headline: what he has returned over his pay
+  const big = $("#pbig"), rule = $("#prule");
+  rule.hidden = false; big.hidden = false;
+  if (c.sur !== null) {
+    const sv = paid.reduce((a, r) => a + r[6], 0), ss = paid.reduce((a, r) => a + r[7], 0);
+    big.innerHTML = `<div class="v ${c.sur >= 0 ? "up" : "dn"}">${mny(c.sur)}</div><div class="k">Career value over salary</div>`
+      + `<p>${c.nm} has produced ${mny(sv)} of market value against ${mny(ss)} in salary over ${paid.length} priced season${paid.length > 1 ? "s" : ""}.</p>`;
+  } else {
+    big.innerHTML = `<div class="v">${c.tot.toFixed(1)}</div><div class="k">Career mWAR</div><p>No salary on record, so no value over salary.</p>`;
+  }
 
-  chart(c.s);
+  const tile = (k, v, s, sub) => `<div class="pp-tile"><div class="v">${v}</div><div class="k">${k}</div>`
+    + `<div class="s">${s ? `${ord(s.pct)} percentile <span class="i" tabindex="0" title="Among the ${s.of.toLocaleString("en-US")} careers since 1999-00 (rank ${s.rank}).">ⓘ</span>` : (sub || "&nbsp;")}</div></div>`;
+  $("#tiles").innerHTML = tile("Career mWAR", c.tot.toFixed(1), S.tot) + tile("Career mPM", pm(c.pm), S.pm)
+    + tile("Peak mWAR", c.pk.toFixed(1), S.pk) + tile("Value over salary", c.sur === null ? "—" : mny(c.sur), S.sur, "no salary on record");
+  const sp = (k, v) => `<div class="pp-sp"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  const mv = paid.reduce((a, r) => a + r[6], 0);
+  $("#strip").innerHTML = sp("Peak season", peak[0].replace("-", "–")) + sp("Biggest surplus", best ? `<span class="up">${mny(best[8])}</span>` : "—")
+    + sp("Career market value", paid.length ? mny(mv) : "—") + sp("Surplus per season", c.suravg === null ? "—" : mny(c.suravg));
+
+  // this season, for anyone the games so far have touched
+  const nb = $("#nowblock");
+  if (c.now) {
+    const w = c.now;
+    const nt = [];
+    if (w.tv !== null && w.tv !== undefined) nt.push(["Player value now", mny(w.tv), "contract and future, on the rating now", w.tv >= 0 ? "up" : "dn"]);
+    if (w.war !== null && w.war !== undefined) nt.push(["mWAR so far", w.war.toFixed(1), `${w.gp} games, ${w.min} minutes`, ""],
+                                                        ["mPM so far", pm(w.solo), "this season's games alone", ""]);
+    nt.push(["Rating now", pm(w.pm), `mPM, updated · ${pm(w.pre)} before the season`, ""]);
+    nb.hidden = false;
+    nb.innerHTML = `<div class="pp-nowh">This season so far · ${w.g} league games in</div><div class="pp-nowt">`
+      + nt.map(([k, v, s, cl]) => `<div class="pp-sp"><div class="k">${k}</div><div class="v ${cl}">${v}</div><div class="s">${s}</div></div>`).join("") + `</div>`;
+  } else { nb.hidden = true; nb.innerHTML = ""; }
+
+  CUR = c; drawPills(c);
+  const maxSur = best ? best[0] : null;
   $("#crows").innerHTML = c.s.map(r =>
-    `<tr><td>${r[0]}</td><td class="pos">${r[1] || "—"}</td>`
+    `<tr${r === last ? ' class="cur"' : ""}><td>${r[0].replace("-", "–")}</td><td class="pos">${r[1] || "—"}</td>`
     + `<td>${r[2] === null ? "—" : r[2].toFixed(0)}</td><td>${r[3]}</td>`
     + `<td>${num(r[4], 1)}</td><td><strong>${num(r[5], 1)}</strong></td><td>${pm(r[10])}</td>`
-    + `<td>${num(r[6], 1)}</td><td>${num(r[7], 1)}</td><td>${num(r[8], 1)}</td></tr>`).join("");
+    + `<td>${num(r[6], 1)}</td><td>${num(r[7], 1)}</td><td>${r[0] === maxSur ? `<strong class="up">${num(r[8], 1)}</strong>` : num(r[8], 1)}</td></tr>`).join("");
+
+  // the same standing, as ranks
+  const rk = (k, v, s) => s ? `<div class="r"><div class="n">${ord(s.rank)}</div><div class="l">${k}</div><div class="o">of ${s.of.toLocaleString("en-US")} players</div></div>` : "";
+  $("#prank").innerHTML = `<h2>Rankings</h2>` + rk("Value over salary", c.sur, S.sur) + rk("mWAR", c.tot, S.tot) + rk("mPM", c.pm, S.pm);
+
+  // a takeaway made only of what is on the page
+  let t = "";
+  if (S.sur) t += `${c.nm}’s career value over salary ranks ${ord(S.sur.rank)} among ${S.sur.of.toLocaleString("en-US")} careers since 1999–00`
+    + (S.tot ? `, and his ${c.tot.toFixed(1)} career mWAR ${ord(S.tot.rank)}.` : ".");
+  else if (S.tot) t += `${c.nm}’s ${c.tot.toFixed(1)} career mWAR ranks ${ord(S.tot.rank)} among ${S.tot.of.toLocaleString("en-US")} careers since 1999–00.`;
+  if (c.now) t += ` This season he has ${c.now.war === null || c.now.war === undefined ? "" : c.now.war.toFixed(1) + " mWAR in " + c.now.gp + " games, and "}the model rates him ${pm(c.now.pm)} mPM now, ${pm(c.now.pre)} before it began.`;
+  $("#ptake").innerHTML = `<div class="b" aria-hidden="true">◐</div><div><strong>Key takeaway</strong><p>${t}</p></div>`;
 }
 
 const id = new URLSearchParams(location.search).get("id");
