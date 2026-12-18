@@ -369,6 +369,14 @@ td,.num{font-variant-numeric:tabular-nums}
 .hl-sec .hl-thumb{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:8px;margin-bottom:10px}
 .hl-sec b{display:block;font-family:var(--head);font-size:20px;line-height:1.2;margin-bottom:4px}
 .hl-sec .hl-dek{font-size:14px}
+.hl-more{margin-top:26px}
+.hl-more-t{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.hl-more ul{list-style:none;padding:0;margin:0;max-width:none}
+.hl-more li{border-top:1px solid var(--rule)}
+.hl-more a{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:12px 0;text-decoration:none;color:var(--ink)}
+.hl-more b{font-family:var(--head);font-size:19px;line-height:1.25}
+.hl-more .ins-meta{flex:none;white-space:nowrap}
+.hl-more a:hover b{color:var(--orange-text)}
 .h-latest ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
 .h-latest li{padding:14px 0;border-top:1px solid var(--rule)}
 .h-latest a{text-decoration:none;color:var(--ink)}
@@ -383,6 +391,7 @@ td,.num{font-variant-numeric:tabular-nums}
   .hl-h{font-size:27px}
   .hl-side{grid-template-columns:1fr}
   .h-latest ul{grid-template-columns:1fr}
+  .hl-more a{flex-direction:column;gap:2px}
 }
 /* ── methodology hub ── */
 .mh h1{margin-top:4px}
