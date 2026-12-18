@@ -263,7 +263,7 @@ const ACT = {
     a.download = `gm-${G.user}-${SEASON(G.season)}.json`; a.click(); },
   import: () => $('#importf').click(),
   takejob: (ab) => { O.move(G, ab, r, offersOpen().find((o) => o.ab === ab)); if (G.step === 'decisions') G.choices = defaults(); G.ownerSay = `Welcome to the ${NAME(ab)}. Your new owner: ${O.OWNERS[G.owner.type].label.toLowerCase()}.`; view = 'home'; ui = {}; save(); render(); },
-  retire: () => { G.fired.retired = true; save(); render(); },
+  retire: () => { if (!confirm('Retire? Your career ends here; the save stays, but you cannot take another job in it.')) return; G.fired.retired = true; save(); render(); },
   path: (k) => { G.fired.path = k; save(); render(); },
   // a season out, on the path chosen (simmed lightly: no one is at your controls); all: until a club calls
   away: (all) => { const f = G.fired, k = f.path || 'away';
@@ -999,6 +999,12 @@ ACT.famore = () => { ui.more = true; render(); };
 function newGame() {
   const opt = (v, t, sel) => `<option value="${v}"${sel ? ' selected' : ''}>${t}</option>`;
   return `<div class="card start"><h2>Run a club</h2><p>Take over any team on the eve of the 2026-27 season, with its real roster, contracts and picks. The other 29 clubs are run by computer GMs.</p>
+<div class="how">
+<div><b>Your job</b><span>Trades, free agency, the draft and the roster are yours. The other clubs opened with their real lead executives, each trading and spending in his own way.</span></div>
+<div><b>A season</b><span>Cut to the roster limit, then play the season in three stretches with the NBA Cup on the way, the playoffs, the lottery and draft, then options, qualifying offers and free agency.</span></div>
+<div><b>Keeping the job</b><span>Your owner decides how much luxury tax to pay. GMs are fired as real ones are, mostly when the club falls short of what was expected; you can turn that off below.</span></div>
+<div><b>Saving</b><span>The game saves in this browser after every step and opens where you left off. Export a save to keep it or move it.</span></div>
+</div>
 <label>Club <select id="team">${Object.entries(TEAMS).sort((a, b) => a[1].localeCompare(b[1])).map(([ab, n]) => opt(ab, esc(n))).join('')}</select></label>
 <label>What you know <select id="mode">${opt('hidden', 'Realistic: every rating is an estimate, for you and every club', true)}${opt('scout', 'Inside info: you see true talent, the other clubs estimate')}${opt('lean', 'Open book: every club sees true talent')}</select></label>
 <details><summary>More options</summary>

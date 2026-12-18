@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How we measure player value — The Marginal Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" href="assets/fonts/inter-v20-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="site.css">
+<link rel="icon" href="assets/favicon-32.png">
+<!-- seo --><meta name="description" content="How The Marginal Player measures player value: impact (mPM), wins (mWAR) and price, and the draft and trade methods built on them."><link rel="canonical" href="https://themarginalplayer.com/methodology.html"><meta property="og:site_name" content="The Marginal Player"><meta property="og:type" content="website"><meta property="og:title" content="How we measure player value — The Marginal Player"><meta property="og:description" content="How The Marginal Player measures player value: impact (mPM), wins (mWAR) and price, and the draft and trade methods built on them."><meta property="og:url" content="https://themarginalplayer.com/methodology.html"><meta property="og:image" content="https://themarginalplayer.com/art/f/share.jpg"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="How we measure player value — The Marginal Player"><meta name="twitter:description" content="How The Marginal Player measures player value: impact (mPM), wins (mWAR) and price, and the draft and trade methods built on them."><meta name="twitter:image" content="https://themarginalplayer.com/art/f/share.jpg"><!-- /seo --></head>
+<body>
+<header><div class="wrap"><nav>
+<a class="brand" href="index.html"><img src="assets/mark-light-sm.webp" alt="" width="34" height="35" style="display:block;flex:none;width:34px;height:35px"><span>The <br>Marginal <br>Player</span></a>
+<div class="nl"><a href="index.html">Home</a><a href="season-so-far.html">Players</a><a href="value-board.html">Value</a><a href="draft-board.html">Draft</a><a href="trades.html">Trades</a><a href="gm.html">GM Game</a><a href="insights.html">Insights</a><a href="methodology.html" class='on'>Method</a></div>
+</nav></div></header>
+<script>(function(){var n=document.querySelector('.nl'),a=n&&n.querySelector('a.on');if(a&&n.scrollWidth>n.clientWidth)n.scrollLeft=a.offsetLeft-n.offsetLeft-(n.clientWidth-a.offsetWidth)/2;})();</script>
+<div class="wrap"><main>
+<nav class="methrail" aria-label="Methodology sections"><span class="on">Overview</span><a href="methodology-value.html">Player value</a><a href="methodology-draft.html">Draft model</a><a href="methodology-trade.html">Pricing trades</a></nav>
+<section class="mh">
+  <h1>How we measure player value</h1>
+  <p class="lede">Most statistical measures attempt to answer &ldquo;how good was the player?&rdquo;.
+  Here the questions are &ldquo;how much would he improve a given team?&rdquo;, and &ldquo;how much is
+  that improvement worth?&rdquo;. The answer is built in three steps.</p>
+  <ol class="mh-chain"><li><a href="methodology-value.html#impact-regularized-adjusted-plus-minus"><span class="mh-n">1</span><b>Impact: regularized adjusted plus-minus</b><span>How much a player improves his team per 100 possessions: <b>mPM</b> (Marginal Plus Minus), points per 100 possessions against an average player.</span></a></li><li><a href="methodology-value.html#wins-a-linear-probability-model"><span class="mh-n">2</span><b>Wins: a linear probability model</b><span>That impact, over the minutes he plays, turned into wins: <b>mWAR</b>, wins above a replacement-level player (replacement level −1.78 mPM).</span></a></li><li><a href="methodology-value.html#price-a-censored-regression-market-curve"><span class="mh-n">3</span><b>Price: a censored-regression market curve</b><span>Those wins priced at open-market rates: <b>market value</b>; less his actual salary, <b>surplus</b> (value over salary).</span></a></li></ol>
+  <p class="mh-more"><a href="methodology-value.html">The full player-value method &rarr;</a> &middot;
+  used on <a href="value-board.html">the Value Board</a>, <a href="players.html">Players</a> and
+  <a href="season-so-far.html">the season so far</a></p>
+
+  <div class="mh-grid">
+    <section class="mh-card"><h2>Player value</h2>
+      <p>Impact, wins and price, and how the boards differ.</p>
+      <ul><li><a href="methodology-value.html#why-the-value-board-outstrips-the-biggest-contra">Why the Value Board outstrips the biggest contract</a></li><li><a href="methodology-value.html#different-value-boards">Different Value Boards</a></li><li><a href="methodology-value.html#caveats-on-the-ex-post-boards">Caveats on the ex-post boards</a></li><li><a href="methodology-value.html#limitations">Limitations</a></li></ul>
+      <p class="mh-tool">See it in <a href="value-board.html">the Value Board</a></p></section>
+    <section class="mh-card"><h2>Draft model</h2>
+      <p>What a prospect is worth to the club that drafts him, as a distribution.</p>
+      <ul><li><a href="methodology-draft.html#what-is-predicted">What is predicted</a></li><li><a href="methodology-draft.html#censoring-and-why-busts-must-count">Censoring, and why busts must count</a></li><li><a href="methodology-draft.html#what-the-board-ranks-on-value-to-the-drafting-cl">What the board ranks on: value to the drafting club</a></li><li><a href="methodology-draft.html#scouting-reports-and-their-authorship">Scouting reports, and their authorship</a></li><li><a href="methodology-draft.html#model-specification">Model specification</a></li><li><a href="methodology-draft.html#testing-the-model-s">Testing the model(s)</a></li><li><a href="methodology-draft.html#are-the-intervals-honest">Are the intervals honest?</a></li><li><a href="methodology-draft.html#limitations">Limitations</a></li></ul>
+      <p class="mh-tool">See it in <a href="draft-board.html">the Draft Board</a></p></section>
+    <section class="mh-card"><h2>Pricing trades</h2>
+      <p>Players, minutes, picks, re-signing rights and title chances, valued together.</p>
+      <ul><li><a href="methodology-trade.html#total-team-minutes-available">1. Total team minutes available</a></li><li><a href="methodology-trade.html#effect-of-minutes-on-rate-of-play">2. Effect of minutes on rate of play</a></li><li><a href="methodology-trade.html#apportionment-of-available-minutes">3. Apportionment of available minutes</a></li><li><a href="methodology-trade.html#probability-of-winning-championship">4. Probability of winning championship</a></li><li><a href="methodology-trade.html#value-of-picks">5. Value of picks</a></li><li><a href="methodology-trade.html#uncertainty">6. Uncertainty</a></li><li><a href="methodology-trade.html#limitations">Limitations</a></li></ul>
+      <p class="mh-tool">See it in <a href="trade-tool.html">the Trade Lab</a> and <a href="trades.html">every trade, graded</a></p></section>
+  </div>
+  <p class="cs">These are this site&rsquo;s model estimates, not official NBA statistics.</p>
+</section>
+</main>
+<footer>
+<p><strong>The Marginal Player</strong> — the numbers behind better rosters.
+Figures are model output, not official NBA statistics. Player value is measured on this
+model's own scale; see <a href="methodology-value.html">the method</a>. Player portraits
+are illustrations adapted from Creative Commons photographs &mdash;
+<a href="credits.html">credits</a>.</p>
+<p><a href="insights.html">Insights</a> · <a href="ben-stupendous.html">Ben Stupendous</a> · <a href="players.html">Players</a> · <a href="player.html">Careers</a> · <a href="value-board.html">Value board</a> · <a href="methodology-value.html">Player value method</a> · <a href="methodology-draft.html">Draft method</a> · <a href="methodology-trade.html">Trade method</a></p>
+</footer>
+</div>
+<script data-goatcounter="https://marginalplayer.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body>
+</html>

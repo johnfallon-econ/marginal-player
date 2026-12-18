@@ -15,7 +15,7 @@
 <body>
 <header><div class="wrap"><nav>
 <a class="brand" href="index.html"><img src="assets/mark-light-sm.webp" alt="" width="34" height="35" style="display:block;flex:none;width:34px;height:35px"><span>The <br>Marginal <br>Player</span></a>
-<div class="nl"><a href="index.html">Home</a><a href="season-so-far.html">Players</a><a href="value-board.html">Value</a><a href="draft-board.html">Draft</a><a href="trades.html">Trades</a><a href="gm.html" class='on'>GM Game</a><a href="insights.html">Insights</a><a href="methodology-value.html">Method</a></div>
+<div class="nl"><a href="index.html">Home</a><a href="season-so-far.html">Players</a><a href="value-board.html">Value</a><a href="draft-board.html">Draft</a><a href="trades.html">Trades</a><a href="gm.html" class='on'>GM Game</a><a href="insights.html">Insights</a><a href="methodology.html">Method</a></div>
 </nav></div></header>
 <script>(function(){var n=document.querySelector('.nl'),a=n&&n.querySelector('a.on');if(a&&n.scrollWidth>n.clientWidth)n.scrollLeft=a.offsetLeft-n.offsetLeft-(n.clientWidth-a.offsetWidth)/2;})();</script>
 <div class="wrap"><main>
@@ -56,7 +56,7 @@
 .gm .arc-lg{margin-left:auto;font:12px var(--mono);color:#5c6a7a;display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
 .gm .arc-lg i{display:inline-block;width:14px;height:8px;border-radius:2px;margin:0 2px 0 8px}
 .gm .arc-lg .dsh{width:16px;height:0;border-top:2px solid var(--amber)}
-.gm .sw.span{background:var(--span)}.gm .sw.out{background:var(--span);opacity:.45}.gm .sw.iqr{background:var(--iqr)}.gm .sw.kept{background:var(--kept)}.gm .sw.paid{background:var(--paid)}
+.gm .sw.span{background:var(--span)}.gm .sw.out{background:var(--span);opacity:.45}.gm .sw.iqr{background:var(--iqr)}.gm .sw.kept{background:var(--kept);opacity:.6}.gm .sw.paid{background:var(--paid);opacity:.6}.gm .sw.ln{background:none;height:0;border-top:2px solid var(--ink);vertical-align:middle}
 .gm .arc{display:block;max-width:600px;margin:2px auto 0;overflow:visible}
 .gm .arc .axl{font:12px var(--mono);fill:#64717F}
 @media (max-width:760px){.gm .bhead{display:none}.gm .brow{grid-template-columns:28px 1fr;gap:6px 10px}.gm .brow>div:nth-child(n+3){grid-column:2}.gm .brow .cap{text-align:left}.gm .brow .cap small{display:inline;margin-right:10px}}
@@ -176,6 +176,10 @@
 .gm .card.mine{border-color:var(--orange-text)}.gm .games{margin:6px 0 0;padding-left:20px;font-size:14px}
 .gm fieldset{border:0;padding:0;margin:10px 0}
 .gm .start label{display:block;margin:10px 0}
+.gm .start .how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 22px;margin:14px 0 18px;padding:14px 0;border-top:1px solid var(--rule,#e3ded3);border-bottom:1px solid var(--rule,#e3ded3)}
+.gm .start .how b{display:block;font-size:14px}
+.gm .start .how span{display:block;font-size:13px;color:var(--muted,#5c6a7a);line-height:1.45}
+@media(max-width:640px){.gm .start .how{grid-template-columns:1fr}}
 .gm .start summary{margin:12px 0;cursor:pointer}
 </style>
 <h1>GM Game</h1>

@@ -15,11 +15,11 @@
 <body>
 <header><div class="wrap"><nav>
 <a class="brand" href="index.html"><img src="assets/mark-light-sm.webp" alt="" width="34" height="35" style="display:block;flex:none;width:34px;height:35px"><span>The <br>Marginal <br>Player</span></a>
-<div class="nl"><a href="index.html">Home</a><a href="season-so-far.html">Players</a><a href="value-board.html">Value</a><a href="draft-board.html">Draft</a><a href="trades.html">Trades</a><a href="gm.html">GM Game</a><a href="insights.html">Insights</a><a href="methodology-value.html" class='on'>Method</a></div>
+<div class="nl"><a href="index.html">Home</a><a href="season-so-far.html">Players</a><a href="value-board.html">Value</a><a href="draft-board.html">Draft</a><a href="trades.html">Trades</a><a href="gm.html">GM Game</a><a href="insights.html">Insights</a><a href="methodology.html" class='on'>Method</a></div>
 </nav></div></header>
 <script>(function(){var n=document.querySelector('.nl'),a=n&&n.querySelector('a.on');if(a&&n.scrollWidth>n.clientWidth)n.scrollLeft=a.offsetLeft-n.offsetLeft-(n.clientWidth-a.offsetWidth)/2;})();</script>
 <div class="wrap"><main>
-<nav class="methrail" aria-label="Methodology sections"><span class="on">Player value</span><a href="methodology-draft.html">Draft model</a><a href="methodology-trade.html">Pricing trades</a></nav><img class="meth-fig" src="art/f/scale.webp" alt="A basketball weighed against a stack of coins" width="720" height="598" loading="lazy">
+<nav class="methrail" aria-label="Methodology sections"><a href="methodology.html">Overview</a><span class="on">Player value</span><a href="methodology-draft.html">Draft model</a><a href="methodology-trade.html">Pricing trades</a></nav><img class="meth-fig" src="art/f/scale.webp" alt="A basketball weighed against a stack of coins" width="720" height="598" loading="lazy">
 <h1>Determining a player’s value</h1>
 <p class="lede">There are three steps to assessing a player’s value. Firstly, we calculate how much
 a player affects his team’s run rate (points scored less points conceded, per 100 possessions) –
@@ -33,7 +33,7 @@ run rate. Several choices need to be made when performing this analysis – for 
 past data, how much to regularize and how far to shrink estimates using empirical Bayes. All of these
 options are clearly defined in the code (and described below). None of these choices is perfect.</p>
 
-<h2>1. Impact: regularized adjusted plus-minus</h2>
+<h2 id="impact-regularized-adjusted-plus-minus">1. Impact: regularized adjusted plus-minus</h2>
 
 <p>A ‘<strong>stint</strong>’ refers to the 10 players on the floor (five per side) during a period of
 time – from one substitution to the next. For a stint <em>s</em> with run rate <em>y<sub>s</sub></em> (per
@@ -122,7 +122,7 @@ relied upon for the site’s retrodiction tests and preseason projections.</p>
 spanning 2,391 distinct individuals between 1996-97 and
 2025-26.</p>
 
-<h2>2. Wins: a linear probability model</h2>
+<h2 id="wins-a-linear-probability-model">2. Wins: a linear probability model</h2>
 
 <p>Having determined the number of additional points a player adds to his team, we now wish
 to translate this into equivalent wins. Conventionally, this would be achieved via some
@@ -166,7 +166,7 @@ subsequent mWAR. The highest mWAR recorded on the site is 27.7, achieved by
 Kevin Garnett’s 2003-04. With replacement at 0 the same season would be
 22.2.</p>
 
-<h2>3. Price: a censored-regression market curve</h2>
+<h2 id="price-a-censored-regression-market-curve">3. Price: a censored-regression market curve</h2>
 
 <p>We are finally in a position to ask: how much is a win worth? Directly observing the
 salaries paid to players is insufficient: they are <strong>censored on both sides</strong>,
@@ -268,7 +268,7 @@ Note that the CI does not center around ĉ (the bootstrap median), because the d
 the positive draws run further from zero than the negative ones. The median of the bootstraps implies a weakly-concave function, whereby each successive win is worth marginally less than its predecessor. This leads to a shortfall of 16.2% of the cap at 20 wins relative to a simple linear fit with the same gradient. Of course the true parameter may well be flat, and the alternative
 presentation is equally consistent with our findings.</p>
 
-<h2>Why the Value Board outstrips the biggest contract</h2>
+<h2 id="why-the-value-board-outstrips-the-biggest-contra">Why the Value Board outstrips the biggest contract</h2>
 
 <p>The picture is now complete and yields an almost unbelievable conclusion. As noted
 earlier, a 20-win season has an implied value of ~119%
@@ -280,7 +280,7 @@ distributed across a whole squad. This is driven by the linear term.</p>
 clubs, as dictated by the CBA, and most heavily concentrated at the top end of the talent
 distribution. The first entry of the Value Board seeks to quantify this.</p>
 
-<h2>Different Value Boards</h2>
+<h2 id="different-value-boards">Different Value Boards</h2>
 
 <p>As you will see from the site, there are 2 Value Boards.</p>
 
@@ -298,7 +298,7 @@ Alternatively, selecting a past season will return the ex-post market value of e
 pertains.</li>
 </ul>
 
-<h2>Caveats on the ex-post boards</h2>
+<h2 id="caveats-on-the-ex-post-boards">Caveats on the ex-post boards</h2>
 
 <p>Firstly, they do not indicate what the Value Board would have predicted for those
 seasons. Nor can we claim that any particular player would have been discernible from the
@@ -320,7 +320,7 @@ of the other seasons’ values in future iterations, because the box prior, τ̂
 per-season centering are refit on the whole panel each time. This is a feature of the
 method, not a bug.</p>
 
-<h2>Limitations</h2>
+<h2 id="limitations">Limitations</h2>
 
 <ul>
 <li><strong>One price curve for two decades.</strong> The same price curve and wins fit apply to

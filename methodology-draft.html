@@ -15,17 +15,17 @@
 <body>
 <header><div class="wrap"><nav>
 <a class="brand" href="index.html"><img src="assets/mark-light-sm.webp" alt="" width="34" height="35" style="display:block;flex:none;width:34px;height:35px"><span>The <br>Marginal <br>Player</span></a>
-<div class="nl"><a href="index.html">Home</a><a href="season-so-far.html">Players</a><a href="value-board.html">Value</a><a href="draft-board.html">Draft</a><a href="trades.html">Trades</a><a href="gm.html">GM Game</a><a href="insights.html">Insights</a><a href="methodology-value.html" class='on'>Method</a></div>
+<div class="nl"><a href="index.html">Home</a><a href="season-so-far.html">Players</a><a href="value-board.html">Value</a><a href="draft-board.html">Draft</a><a href="trades.html">Trades</a><a href="gm.html">GM Game</a><a href="insights.html">Insights</a><a href="methodology.html" class='on'>Method</a></div>
 </nav></div></header>
 <script>(function(){var n=document.querySelector('.nl'),a=n&&n.querySelector('a.on');if(a&&n.scrollWidth>n.clientWidth)n.scrollLeft=a.offsetLeft-n.offsetLeft-(n.clientWidth-a.offsetWidth)/2;})();</script>
 <div class="wrap"><main>
-<nav class="methrail" aria-label="Methodology sections"><a href="methodology-value.html">Player value</a><span class="on">Draft model</span><a href="methodology-trade.html">Pricing trades</a></nav><img class="meth-fig" src="art/f/scouting.webp" alt="A magnifying glass over prospect files" width="717" height="582" loading="lazy">
+<nav class="methrail" aria-label="Methodology sections"><a href="methodology.html">Overview</a><a href="methodology-value.html">Player value</a><span class="on">Draft model</span><a href="methodology-trade.html">Pricing trades</a></nav><img class="meth-fig" src="art/f/scouting.webp" alt="A magnifying glass over prospect files" width="717" height="582" loading="lazy">
 <h1>Projecting a prospect</h1>
 <p class="lede">The interesting question about any draft pick is usually not “what will his
 career look like?”. More commonly, we want to know how uncertain it is, and what its worst
 case looks like. The outputs are thus distributions.</p>
 
-<h2>What is predicted</h2>
+<h2 id="what-is-predicted">What is predicted</h2>
 
 <p>For each draft year, there are three targets, all given in mWAR in a fully-available
 player: (i) his mPM in that year less replacement level, scaled by β̂ and multiplied by his
@@ -53,7 +53,7 @@ measured with error.</p>
 player’s career average. The latter would clearly depend on when he entered the league,
 simply as a function of how many years would lie ahead of him.</p>
 
-<h2>Censoring, and why busts must count</h2>
+<h2 id="censoring-and-why-busts-must-count">Censoring, and why busts must count</h2>
 
 <p>If the training set consisted solely of successful picks, the model would learn that all
 picks go on to play in the NBA. As a result, all subsequent predictions would assume this,
@@ -80,7 +80,7 @@ represented in the fan.</p>
 as unobserved rather than assumed to be 0.</p>
 
 
-<h2>What the board ranks on: value to the drafting club</h2>
+<h2 id="what-the-board-ranks-on-value-to-the-drafting-cl">What the board ranks on: value to the drafting club</h2>
 
 <p>The figures set out above relate to our assessment of a player’s quality and probability
 of being available. They are therefore not a good guide as to the asset actually obtained by
@@ -282,7 +282,7 @@ over draft order are not directly comparable.</p>
 whether our model is internally consistent with its own basis.</p>
 
 
-<h2>Scouting reports, and their authorship</h2>
+<h2 id="scouting-reports-and-their-authorship">Scouting reports, and their authorship</h2>
 
 <p>As set out, nearly all of the features fed to the model are objective measures. With one
 exception: every prospect who has one has a <strong>scouting rubric</strong> associated with
@@ -323,7 +323,7 @@ on NBADraft.net. Our process assumes that no changes have been made to them sinc
 preceding draft. If this is untrue, some degree of look-ahead will creep in. Nonetheless, as
 long as we can regard these as pre-draft, they constitute valid inputs.</p>
 
-<h2>Model specification</h2>
+<h2 id="model-specification">Model specification</h2>
 
 <p>To recover the τ-quantile, we solve for parameters minimizing:</p>
 
@@ -354,7 +354,7 @@ the rest have not played a single season in the first 4 years. So we restrict th
 models to the 1,496 who played, but use all known outcomes as to whether they go on
 to play.</p>
 
-<h2>Testing the model(s)</h2>
+<h2 id="testing-the-model-s">Testing the model(s)</h2>
 
 <p>We train sequentially over increasing numbers of years, always from the earliest available
 data. For the NN we use a hold-out of the last 2 years’ data. We run the NN
@@ -378,7 +378,7 @@ and 916 over the three horizons).</p>
 
 <p>The GBM gives superior predictions at the first season, 4-year and peak levels. As noted earlier, we use the GBM throughout, including to estimate production 8-20 seasons into a career.</p>
 
-<h2>Are the intervals honest?</h2>
+<h2 id="are-the-intervals-honest">Are the intervals honest?</h2>
 
 <p>A natural check is whether the fraction of actual players below a given quantile matches
 the specified probability.</p>
@@ -409,7 +409,7 @@ own data. Where a given class had &lt;150 prior observations, we show the unexpa
 subsequent year-by-year draftee valuations are re-calibrated consistent with the procedure in
 the previous section.</p>
 
-<h2>Limitations</h2>
+<h2 id="limitations">Limitations</h2>
 
 <ul>
 <li><strong>Recent classes are scored on part of the window.</strong> Note that, given we

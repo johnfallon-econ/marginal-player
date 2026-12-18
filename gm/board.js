@@ -55,15 +55,25 @@ export function arc(vs, rend) {
 <path d="${'M' + vs.map((f, i) => `${xAt(i).toFixed(1)},${yAt(f[Q50]).toFixed(1)}`).join('L')}" fill="none" stroke="var(--amber)" stroke-width="2.2"/>${dots}${xl}</svg></div>`;
 }
 
-// what his club keeps, season by season: the full bar his open-market value, the dark part the club's
+// what his club keeps, season by season: the top line his open-market value, the lower line the club's
 export function bars(mkt, kept) {
+  // A ribbon, not bars (the site draws no bar charts): the top line is his open-market value,
+  // the lower line what his club keeps; the band between is paid to him or lost when he leaves.
   const n = mkt.length, W = 600, H = 170, mL = 46, mB = 22, mT = 8, pw = W - mL - 8, ph = H - mT - mB, top = Math.max(...mkt, 1);
-  const step = top > 120 ? 50 : top > 60 ? 25 : 10, bw = pw / n * 0.72, xAt = (i) => mL + pw * (i + 0.5) / n, yAt = (v) => mT + ph * (1 - Math.max(v, 0) / (Math.ceil(top / step) * step));
+  const step = top > 120 ? 50 : top > 60 ? 25 : 10, cap = Math.ceil(top / step) * step,
+    xAt = (i) => mL + pw * (i + 0.5) / n, yAt = (v) => mT + ph * (1 - Math.max(v, 0) / cap);
   let g = '';
-  for (let v = 0; v <= Math.ceil(top / step) * step; v += step) g += `<line x1="${mL}" y1="${yAt(v).toFixed(1)}" x2="${W - 8}" y2="${yAt(v).toFixed(1)}" stroke="var(--track)"/><text x="${mL - 5}" y="${yAt(v).toFixed(1)}" text-anchor="end" dominant-baseline="middle" class="axl">$${v}M</text>`;
-  const b = mkt.map((m, i) => `<rect x="${(xAt(i) - bw / 2).toFixed(1)}" y="${yAt(m).toFixed(1)}" width="${bw.toFixed(1)}" height="${(yAt(0) - yAt(m)).toFixed(1)}" fill="var(--paid)"/>`
-    + `<rect x="${(xAt(i) - bw / 2).toFixed(1)}" y="${yAt(kept[i]).toFixed(1)}" width="${bw.toFixed(1)}" height="${(yAt(0) - yAt(kept[i])).toFixed(1)}" fill="var(--kept)"/>`
-    + (i % 2 ? '' : `<text x="${xAt(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" class="axl stg">Y${i + 1}</text>`)).join('');
-  return `<div class="arc-wrap"><div class="arc-hd"><span class="arc-t">What his club keeps<small>expected, at the draft's cap · the full bar is his open-market value; the club keeps all of it on the rookie deal while it holds him, then value less his pay</small></span>
-<span class="arc-lg"><i class="sw kept"></i>his club keeps<i class="sw paid"></i>paid to him, or lost when he leaves</span></div><svg width="100%" viewBox="0 0 ${W} ${H}" class="arc" role="img" aria-label="Value to his club by season">${g}${b}</svg></div>`;
+  for (let v = 0; v <= cap; v += step) g += `<line x1="${mL}" y1="${yAt(v).toFixed(1)}" x2="${W - 8}" y2="${yAt(v).toFixed(1)}" stroke="var(--track)"/><text x="${mL - 5}" y="${yAt(v).toFixed(1)}" text-anchor="end" dominant-baseline="middle" class="axl">$${v}M</text>`;
+  const pt = (a) => a.map((v, i) => `${i ? 'L' : 'M'}${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`).join('');
+  const back = (a) => a.map((v, i) => [i, v]).reverse().map(([i, v]) => `L${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`).join('');
+  const zero = kept.map(() => 0);
+  const b = `<path d="${pt(mkt)}${back(kept)}Z" fill="var(--paid)" fill-opacity=".45"/>`
+    + `<path d="${pt(kept)}${back(zero)}Z" fill="var(--kept)" fill-opacity=".3"/>`
+    + `<path d="${pt(kept)}" fill="none" stroke="var(--kept)" stroke-width="2.6"/>`
+    + `<path d="${pt(mkt)}" fill="none" stroke="var(--ink)" stroke-width="1.3"/>`
+    + mkt.map((m, i) => `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(m).toFixed(1)}" r="2.4" fill="var(--ink)"><title>Y${i + 1}: open-market $${Math.round(m)}M, his club keeps $${Math.round(kept[i])}M</title></circle>`
+      + `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(kept[i]).toFixed(1)}" r="2.8" fill="var(--kept)"/>`
+      + (i % 2 ? '' : `<text x="${xAt(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" class="axl stg">Y${i + 1}</text>`)).join('');
+  return `<div class="arc-wrap"><div class="arc-hd"><span class="arc-t">What his club keeps<small>expected, at the draft's cap · the top line is his open-market value; the club keeps all of it on the rookie deal while it holds him, then value less his pay</small></span>
+<span class="arc-lg"><i class="sw ln"></i>open-market value<i class="sw kept"></i>his club keeps<i class="sw paid"></i>paid to him, or lost when he leaves</span></div><svg width="100%" viewBox="0 0 ${W} ${H}" class="arc" role="img" aria-label="Open-market value and the part his club keeps, by season">${g}${b}</svg></div>`;
 }
