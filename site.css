@@ -190,7 +190,7 @@ code{background:var(--grey-100);padding:2px 6px;border-radius:4px;font-size:13px
 .pp-rank .n{font-family:var(--head);font-size:34px;font-weight:700;line-height:1.05}
 .pp-rank .l{font-size:15px;line-height:1.25}
 .pp-rank .o{font-size:13px;color:var(--muted)}
-.pp-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:26px 0 0;border:1px solid var(--rule);border-radius:10px;background:#fff}
+.pp-tools{display:grid;height:auto;align-items:stretch;padding:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:26px 0 0;border:1px solid var(--rule);border-radius:10px;background:#fff}
 .pp-tools a{display:block;padding:12px 16px;text-decoration:none;color:var(--ink);border-right:1px solid var(--rule)}
 .pp-tools a:last-child{border-right:0}
 .pp-tools a:hover b{color:var(--orange-text)}
