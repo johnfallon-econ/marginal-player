@@ -288,6 +288,9 @@ header .sub b{color:var(--amber-soft);font-weight:600}
    receiving only picks gets a draft-pick ticket, one receiving nothing an empty box, each in the tile
    nearest the banner's colour (nearestIcon). */
 .vbn{display:flex;align-items:center;gap:14px;height:78px;margin:-20px -26px 14px;padding-right:22px;overflow:hidden}
+/* before a trade has an asset the clubs sit in plain cards, whose padding is smaller */
+#verdict:not(.res) .vbn{margin:-12px -16px 14px;border-radius:7px 7px 0 0}
+#verdict:not(.res) .vcard .who{display:none}
 .vbn img{height:100%;width:auto;aspect-ratio:1;object-fit:cover;flex:none;display:block}
 /* a ticket or a box is shown whole, at its own shape */
 .vbn img.wide{aspect-ratio:auto}

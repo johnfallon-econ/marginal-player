@@ -31,7 +31,8 @@ const mini = (rows, f, QD, cls = '') => `<div class="qhz ${cls}">${rows.map(([la
     + `<span class="s" style="left:${x(q[Q10]).toFixed(1)}px;width:${Math.max(2, x(q[Q90]) - x(q[Q10])).toFixed(1)}px"></span>`
     + `<span class="i" style="left:${x(q[Q25]).toFixed(1)}px;width:${Math.max(2, x(q[Q75]) - x(q[Q25])).toFixed(1)}px"></span>`
     + `<span class="m" style="left:${x(q[Q50]).toFixed(1)}px"></span></span><span class="vv">${q[Q50].toFixed(1)}</span></div>`; }).join('')}</div>`;
-export const qhz = (f, QD) => mini([['R', 'r'], ['4', 'q'], ['P', 'k']], f, QD) + mini([['O', 'o', 'mo', 'o'], ['D', 'd', 'md', 'd']], f, QD, 'ods');
+export const qz = (f, QD) => mini([['R', 'r'], ['4', 'q'], ['P', 'k']], f, QD);
+export const ods = (f, QD) => mini([['O', 'o', 'mo', 'o'], ['D', 'd', 'md', 'd']], f, QD, 'ods');
 
 // the career arc: projected value (wins) per season, bands p5-99 / p10-90 / p25-75, the median
 export function arc(vs, rend) {
