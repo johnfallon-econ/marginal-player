@@ -65,7 +65,7 @@ const db = () => new Promise((ok, no) => {
 const idb = async (mode, f) => { const d = await db(); return new Promise((ok, no) => {
   const t = d.transaction('s', mode), q = f(t.objectStore('s')); t.oncomplete = () => ok(q.result); t.onerror = () => no(t.error); }); };
 const save = () => { G.rngState = r.state(); return idb('readwrite', (s) => s.put(G, 'game')); };
-const adopt = (g) => { G = g; r = S.rng(0, G.rngState); };
+const adopt = (g) => { G = L.mend(g); r = S.rng(0, G.rngState); };
 
 // Long steps: paint the busy note first, then run, save and redraw.
 function step(label, f) {
@@ -135,9 +135,9 @@ const mySeries = () => G.po?.series.find((x) => x.hi === G.user || x.lo === G.us
 const made = () => G.po.seeds.East.includes(G.user) || G.po.seeds.West.includes(G.user);
 const ROUND = ['First round', 'Conference semifinals', 'Conference finals', 'Finals'];
 const seriesLine = (x) => { const me_ = x.hi === G.user ? x.w : x.l, them = x.hi === G.user ? x.l : x.w, opp = x.hi === G.user ? x.lo : x.hi;
-  return `${ROUND[G.po.round]} against ${NAME(opp)}: ${me_ > them ? `you lead ${me_}-${them}` : me_ < them ? `you trail ${me_}-${them}` : `tied ${me_}-${them}`}${S.seriesDone(x) ? (me_ === 4 ? ' — you won the series' : ' — you lost the series') : ''}`; };
+  return `${ROUND[G.po.round]} against the ${NAME(opp)}: ${me_ > them ? `you lead ${me_}-${them}` : me_ < them ? `you trail ${me_}-${them}` : `tied ${me_}-${them}`}${S.seriesDone(x) ? (me_ === 4 ? ' — you won the series' : ' — you lost the series') : ''}`; };
 const nextGameLine = (x) => { const n = x.w + x.l, h = [0, 0, 1, 1, 0, 1, 0][n] ? x.lo : x.hi, a = h === x.hi ? x.lo : x.hi, p = S.winP(h, a, G.po.nets, G.K);
-  return `Game ${n + 1} ${h === G.user ? 'at home' : 'on the road'}: your chance of winning it ${Math.round(100 * (h === G.user ? p : 1 - p))}%; of winning the series ${Math.round(100 * seriesP(x))}%`; };
+  return `Game ${n + 1} ${h === G.user ? 'at home' : 'on the road'}: you have a ${Math.round(100 * (h === G.user ? p : 1 - p))}% chance of winning it, and ${Math.round(100 * seriesP(x))}% of winning the series.`; };
 // the user's chance of taking the series from here: every way the remaining games can fall
 const seriesP = (x) => { const hi = x.hi === G.user, ph = S.winP(x.hi, x.lo, G.po.nets, G.K), pa = 1 - S.winP(x.lo, x.hi, G.po.nets, G.K);
   const f = (w, l) => (w === 4 ? 1 : l === 4 ? 0 : (([0, 0, 1, 1, 0, 1, 0][w + l] ? pa : ph) * f(w + 1, l) + (1 - ([0, 0, 1, 1, 0, 1, 0][w + l] ? pa : ph)) * f(w, l + 1)));
@@ -341,6 +341,19 @@ const bannerInk = (c) => { const [r_, g, b] = rgb(c); return (0.299 * r_ + 0.587
 const tile = (kind, hex, rd) => { let best = 1, bd = 1e9; ICON_BG[kind].forEach((h, i) => { if (kind === 'pick' && (i < 25) !== (rd === 1)) return; const d = gap(hex, `#${h}`); if (d < bd) { bd = d; best = i + 1; } });
   return `art/f/${kind}-${String(best).padStart(2, '0')}.webp`; };
 const tradeBanner = (ab, c, p, rd) => `<div class="vbn" style="background:${c};color:${bannerInk(c)}"><img${p ? '' : ' class="wide"'} src="${p ? pic(p, '-s') : tile(rd ? 'pick' : 'box', c, rd)}" alt="" width="${p ? 72 : 97}" height="72"><i aria-hidden="true"></i><span>${esc(NAME(ab))}</span></div>`;
+// one playoff series: each club's banner, led by its best player, over the seven games
+const HOMES = [0, 0, 1, 1, 0, 1, 0];                               // 2-2-1-1-1, the higher seed at home first (season.js)
+const seriesCard = (x, k, seed) => { const A = x.lo === G.user ? x.lo : x.hi, B = A === x.hi ? x.lo : x.hi, cols = bannerColors(A, B), n = (ab) => (ab === x.hi ? x.w : x.l), a = n(A), b = n(B), won = a === 4 ? A : b === 4 ? B : null;
+  const star = (ab) => G.teams[ab].roster.map(P).filter((p) => !p.contract?.twoWay).sort((p, q) => sp(q).rate - sp(p).rate)[0];
+  const half = (ab, c, i) => { const p = star(ab), rec = G.po.rec[ab]; return `<div class="po-sh s${i}${won && won !== ab ? ' out' : ''}" style="background:${c};color:${bannerInk(c)}">${p ? `<img src="${pic(p)}" alt="${esc(p.nm)}" width="150" height="150">` : ''}<div class="po-sn"><small>No. ${seed(ab)} ${G.teams[ab].conf}${rec ? ` · ${rec.w}-${rec.l}` : ''}</small><b>${esc(NAME(ab))}</b></div><span class="po-sc">${n(ab)}</span></div>`; };
+  const says = won ? `${esc(NAME(won))} ${k === 3 ? 'are champions' : 'win'}, ${Math.max(a, b)}-${Math.min(a, b)}` : a === b ? `Series tied ${a}-${b}` : `${esc(NAME(a > b ? A : B))} lead ${Math.max(a, b)}-${Math.min(a, b)}`;
+  const on = !won && G.po.series.includes(x), mine = [A, B].includes(G.user), at = x.w + x.l;
+  const game = (_, i) => { const g = x.g[i], h = HOMES[i] ? x.lo : x.hi;
+    if (g) return `<li class="done" style="--c:${cols[g.win === A ? 0 : 1]}"><small><u>Game </u>${i + 1}</small><b>${g.win}</b><span>by ${g.by}</span></li>`;
+    if (won) return `<li class="off"><small><u>Game </u>${i + 1}</small><b>–</b><span>not needed</span></li>`;
+    const away = h === x.hi ? x.lo : x.hi, p = S.winP(h, away, G.po.nets, G.K);
+    return `<li class="${i === at ? 'next' : ''}"><small><u>Game </u>${i + 1}</small><b>${i === at && mine ? `${Math.round(100 * (h === G.user ? p : 1 - p))}%` : h}</b><span>${i === at && mine ? `to win, ${h === G.user ? 'home' : 'away'}` : i >= 4 + Math.min(a, b) ? 'if needed' : 'at home'}</span></li>`; };
+  return `<div class="po-ser"><div class="po-sb">${half(A, cols[0], 0)}${half(B, cols[1], 1)}</div><p class="po-ss"><span>${k === 3 ? 'NBA Finals' : ROUND[k]}</span><b>${says}</b>${on && mine ? `<span>${Math.round(100 * seriesP(x))}% to win the series</span>` : ''}</p><ol class="po-sg">${Array.from({ length: 7 }, game).join('')}</ol></div>`; };
 // a club's offer, drawn as the Trade tab draws a deal: each club's banner over what it would receive
 const offerCard = (t, i, lv) => { const B = [...t.moves, ...t.picks, ...(t.swaps || [])].flatMap((m) => [m.from, m.to]).find((ab) => ab !== G.user), [c1, c2] = bannerColors(G.user, B);
   const side = (to) => { const men = t.moves.filter((m) => m.to === to).map((m) => P(m.pid)), pk = t.picks.filter((k) => k.to === to), sw = (t.swaps || []).filter((x) => x.to === to), sal = (p) => C.yearOf(p.contract, G.season)?.sal || 0;
@@ -902,15 +915,19 @@ ${open ? '<details class="how" data-k="shop"><summary>How do I shop a player aro
     // every round so far, finished and under way, in bracket order (1-8, 4-5, 3-6, 2-7 each side)
     const rounds = [...po.rounds.map((rd) => Object.entries(rd).map(([k, v]) => { const [hi, lo] = k.split('-'), [w, l] = v.games.split('-').map(Number); return { hi, lo, w, l, g: v.g }; })), ...(po.champion ? [] : [po.series])];
     const seed = (ab) => Object.values(po.seeds).map((S) => S.indexOf(ab) + 1).find((k) => k > 0);
-    const line = (ab, n, won) => `<div class="${won ? 'won' : ''}${ab === G.user ? ' me' : ''}"><small>${seed(ab)}</small> ${ab}<b>${n}</b></div>`;
-    const box = (x) => (x ? `<div class="bx">${line(x.hi, x.w, x.w === 4)}${line(x.lo, x.l, x.l === 4)}</div>` : '<div class="bx tbd">&nbsp;</div>');
-    const side = (c) => `<div class="br">${[4, 2, 1].map((n, i) => { const xs = (rounds[i] || []).filter((x) => G.teams[x.hi].conf === c);
-      return `<div class="rd"><small>${['First round', 'Semifinals', 'Conf. finals'][i]}</small><div class="rb">${Array.from({ length: n }, (_, j) => box(xs[j])).join('')}</div></div>`; }).join('')}</div>`;
-    const mine = rounds.flat().filter((x) => x.hi === G.user || x.lo === G.user).at(-1);
-    const games = mine ? `<div class="card mine"><b>${esc(NAME(mine.hi))} ${mine.w}, ${esc(NAME(mine.lo))} ${mine.l}</b><ol class="games">${mine.g.map((g, i) => `<li>Game ${i + 1} at ${g.h}: <b class="${g.win === G.user ? 'good' : 'bad'}">${g.win}</b> by ${g.by}</li>`).join('')}</ol></div>` : '';
-    const pin = ['East', 'West'].map((c) => { const p = po.playin[c]; return `<p class="note">${c} play-in: ${p.w78} take the 7 seed; ${p.eighth} take the 8 seed; ${p.out.join(' and ')} are out.</p>`; }).join('');
-    return `<div class="brk"><h3>East</h3>${side('East')}<h3>West</h3>${side('West')}<h3>Finals</h3><div class="br"><div class="rd">${box(rounds[3]?.[0])}</div><div class="rd"></div><div class="rd"></div></div>
-${po.champion ? `<p><b>${esc(NAME(po.champion))}</b> are champions.</p>` : ''}</div>${games}${pin}`;
+    const winner = (x) => (x?.w === 4 ? x.hi : x?.l === 4 ? x.lo : null);
+    // one series in the bracket: the two clubs, or whoever is through so far while the round before plays on
+    const line = (ab, n, won, lost) => `<div class="${won ? 'won' : ''}${lost ? 'lost' : ''}${ab && ab === G.user ? ' me' : ''}">${ab ? `<i style="background:${COLORS[ab]?.[0] || '#8b93a2'}"></i><small>${seed(ab)}</small><span title="${esc(NAME(ab))}">${ab}</span><b>${n}</b>` : '<i></i><span class="tbd">–</span>'}</div>`;
+    const box = (x, next = []) => { const w = winner(x), on = (x ? [x.hi, x.lo] : next).includes(G.user);
+      return `<div class="po-tie${on ? ' mine' : ''}${x && !w ? ' live' : ''}">${x ? line(x.hi, x.w, w === x.hi, w === x.lo) + line(x.lo, x.l, w === x.lo, w === x.hi) : line(next[0], '') + line(next[1], '')}</div>`; };
+    const of = (i, c) => (rounds[i] || []).filter((x) => G.teams[x.hi].conf === c);
+    const side = (c) => `<div class="po-conf ${c.toLowerCase()}" role="group" aria-label="${c}ern Conference"><h3>${c}</h3><div class="po-rds">${[4, 2, 1].map((n, i) => { const xs = of(i, c), was = i ? of(i - 1, c) : [];
+      const s = Array.from({ length: n }, (_, j) => `<div class="po-slot">${box(xs[j], [winner(was[2 * j]), winner(was[2 * j + 1])])}</div>`);
+      return `<div class="po-col"><h4>${['First round', 'Semifinals', 'Conf. finals'][i]}</h4><div class="po-ties">${n > 1 ? Array.from({ length: n / 2 }, (_, j) => `<div class="po-pair">${s[2 * j]}${s[2 * j + 1]}</div>`).join('') : s[0]}</div></div>`; }).join('')}</div></div>`;
+    const fin = `<div class="po-fin"><h3>Finals</h3><div class="po-ties"><div class="po-slot">${box(rounds[3]?.[0], [winner(of(2, 'West')[0]), winner(of(2, 'East')[0])])}</div></div></div>`;
+    const x = rounds.flat().filter((y) => y.hi === G.user || y.lo === G.user).at(-1), show = po.champion || (po.round === 3 && !(x && po.series.includes(x))) ? rounds[3]?.[0] : x;
+    const pin = `<div class="po-pin"><h4>Play-in</h4>${['West', 'East'].map((c) => { const q = po.playin[c]; return `<p><b>${c}</b> ${cd(q.w78)}${q.w78} took the 7 seed, ${cd(q.eighth)}${q.eighth} the 8. ${q.out.join(' and ')} went out.</p>`; }).join('')}</div>`;
+    return `${show ? seriesCard(show, rounds.findIndex((rd) => rd.includes(show)), seed) : ''}<div class="po-br">${side('West')}${fin}${side('East')}</div>${pin}`;
   },
   draft: () => {
     if (!G.draft) return '<p>No draft under way.</p>';

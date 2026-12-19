@@ -353,7 +353,6 @@ export function shorthanded(G, r) {
       const young = G.fa.filter((x) => P[x].yos < 3), id = (young.length ? young : G.fa).slice().sort((a, b) => v3(G, P[b]) - v3(G, P[a]))
         .find((x) => canTen(x) || std().length < 15); if (!id) break;
       const p = P[id];
-      p.play = p.talent;                                  // his form, for the games he plays
       if (!underHardCap(G, ab, Math.ceil(C.minSalary(p.yos, F.cap) * (canTen(id) ? TEN / 82 : C.seasonLeft(date))))) break;
       if (canTen(id)) {
         sign(G, ab, p, 'min', Math.round(C.minSalary(p.yos, F.cap) * TEN / 82), 1, date, 0);
@@ -390,7 +389,7 @@ export function seasonMarket(G, human = G.autoUser ? null : G.user) {
     if (cut) T.roster.push(cut[0]);
     if (!best) continue;
     if (cut) release(G, ab, cut[0], date, false);
-    const p = P[best.id]; p.play = p.talent; sign(G, ab, p, 'min', best.sal, 1, date, 0);
+    const p = P[best.id]; sign(G, ab, p, 'min', best.sal, 1, date, 0);
   }
 }
 // The buyout market (_gm_buyout.py, K.buyout): just after the trade deadline, by March 1, a computer club
@@ -433,14 +432,21 @@ const lg = (G) => ({ teams: G.teams, players: G.players, const: G.K, fit: G.fit 
 // trade windows in the season: Dec 15, when summer signings become tradable (56 of 173 days in),
 // and the deadline (114 of 173)
 export const WINDOWS = [{ frac: 56 / 173, date: 'dec15' }, { frac: 114 / 173, date: 'deadline' }];
+// each club at full strength for the postseason
+const postNets = (G) => Object.fromEntries(Object.keys(G.teams).map((ab) => { const ps = G.teams[ab].roster.map((id) => G.players[id]).filter((p) => !p.contract?.twoWay), m = S.minutes(ps);
+  return [ab, S.net(ps) + ST.scheme(G, ab) + S.fitBonus(G.fit !== false ? G.K.fit : null, ps, (p) => m[ps.indexOf(p)] / 48, fscale(G))]; }));
+// a game saved before sign() gave a man his form: give it now, and the playoffs' strengths with it
+export function mend(G) {
+  for (const T of Object.values(G.teams)) for (const id of T.roster) { const p = G.players[id]; if (!Number.isFinite(p.play) && Number.isFinite(p.talent)) p.play = p.talent; }
+  if (G.po?.nets && Object.values(G.po.nets).some((v) => !Number.isFinite(v))) G.po.nets = postNets(G);
+  return G;
+}
 // The postseason in steps for the page: postseasonStart, then games (S.seriesGame on G.po.series)
 // and S.nextRound until there is a champion, then postseasonEnd.
 export function postseasonStart(G, r) {
   const K = G.K, res = G.cur;
   const stand = S.standings(G.teams, res.record, r);
-  const nets = Object.fromEntries(Object.keys(G.teams).map((ab) => { const ps = G.teams[ab].roster.map((id) => G.players[id]).filter((p) => !p.contract?.twoWay), m = S.minutes(ps);
-    return [ab, S.net(ps) + ST.scheme(G, ab) + S.fitBonus(G.fit !== false ? G.K.fit : null, ps, (p) => m[ps.indexOf(p)] / 48, fscale(G))]; }));
-  G.po = S.postseasonStart(G.teams, res.record, stand, nets, K, r);
+  G.po = S.postseasonStart(G.teams, res.record, stand, postNets(G), K, r);
   G.po.stand = stand;
   G.phase = 'playoffs'; G.date = `${G.season + 1}-04-18`;
 }
@@ -1048,6 +1054,9 @@ function bestTarget(G, ab, day) {
 export const years5 = (sal, n, raise) => Array.from({ length: n }, (_, i) => ({ sal: Math.round(sal * (1 + raise * i)), gtd: Math.round(sal * (1 + raise * i)) }));
 export function sign(G, ab, p, how, sal, years, date, raise) {
   const s = G.season, T = G.teams[ab];
+  // his form, for the games he plays: seasonForm gives it to the men on a roster at opening night only.
+  // Without one his club's strength is not a number and the road side wins all its games (2026-12-19)
+  if (G.phase === 'season' || !Number.isFinite(p.play)) p.play = p.talent;
   p.contract = { years: years5(sal, years, raise).map((y, i) => ({ ...y, s: s + i, opt: null })), signed: date, how,
     oneYearMin: how === 'min' && years === 1 && p.yos >= 3, raise120: how === 'bird' && sal > 1.2 * (p.prior || 0) * 1e6 };
   if (how === 'twoWay') { p.contract.twoWay = true; p.contract.years.forEach((y) => { y.gtd = 0; y.sal = sal; }); }
