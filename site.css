@@ -446,7 +446,7 @@ td,.num{font-variant-numeric:tabular-nums}
 .cr[hidden]{display:none}
 .cr-find{display:flex;gap:12px;align-items:center;margin:18px 0 6px}
 .cr-find input{flex:0 1 340px;padding:9px 12px;border:1px solid var(--rule);border-radius:8px;font:inherit;background:#fff}
-.cr-l a,.lede + .meta a,.cr-find + .meta a{color:var(--orange-text)}
+.cr-w a,.cr-l a,.lede + .meta a,.cr-find + .meta a{color:var(--orange-text)}
 .cr > div{min-width:0}
 .cr-w,.cr li{overflow-wrap:anywhere}
 .cr-w{margin:2px 0 0;font-size:13px}
