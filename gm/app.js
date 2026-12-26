@@ -54,6 +54,8 @@ const HOW = { bird: 'Bird rights', earlyBird: 'early Bird rights', nonBird: 'non
 const $S = (x) => `$${(x / 1e6).toFixed(1)}M`;                   // salaries in the trade tab's columns
 const cd = (ab) => `<i class="cd" style="background:${COLORS[ab]?.[0] || '#8b93a2'}" aria-hidden="true"></i>`;   // a club's colour, before its name
 const pic = (p, s = '') => `${FACE[p.id] ? `art/p/${p.id}` : silh(p)}${s}.webp`;
+// the portrait's smaller copies: shrinking the big one in the browser turns its ink lines jagged
+const fit = (src, sizes) => { const m = /^art\/p\/(\d+)\.webp$/.exec(src); return m ? ` srcset="art/p/${m[1]}-t.webp 180w, art/p/${m[1]}-m.webp 360w, ${src} 640w" sizes="${sizes}"` : ''; };
 const av = (p, px = 28) => `<img class="av" src="${pic(p, '-s')}" alt="" width="${px}" height="${px}"${FACE[p.id] ? ` title="${esc(FACE[p.id])}"` : ''}>`;
 
 // ---- saving ------------------------------------------------------------------------------------
@@ -345,7 +347,7 @@ const tradeBanner = (ab, c, p, rd) => `<div class="vbn" style="background:${c};c
 const HOMES = [0, 0, 1, 1, 0, 1, 0];                               // 2-2-1-1-1, the higher seed at home first (season.js)
 const seriesCard = (x, k, seed) => { const A = x.lo === G.user ? x.lo : x.hi, B = A === x.hi ? x.lo : x.hi, cols = bannerColors(A, B), n = (ab) => (ab === x.hi ? x.w : x.l), a = n(A), b = n(B), won = a === 4 ? A : b === 4 ? B : null;
   const star = (ab) => G.teams[ab].roster.map(P).filter((p) => !p.contract?.twoWay).sort((p, q) => sp(q).rate - sp(p).rate)[0];
-  const half = (ab, c, i) => { const p = star(ab), rec = G.po.rec[ab]; return `<div class="po-sh s${i}${won && won !== ab ? ' out' : ''}" style="background:${c};color:${bannerInk(c)}">${p ? `<img src="${pic(p)}" alt="${esc(p.nm)}" width="150" height="150">` : ''}<div class="po-sn"><small>No. ${seed(ab)} ${G.teams[ab].conf}${rec ? ` · ${rec.w}-${rec.l}` : ''}</small><b>${esc(NAME(ab))}</b></div><span class="po-sc">${n(ab)}</span></div>`; };
+  const half = (ab, c, i) => { const p = star(ab), rec = G.po.rec[ab]; return `<div class="po-sh s${i}${won && won !== ab ? ' out' : ''}" style="background:${c};color:${bannerInk(c)}">${p ? `<img src="${pic(p)}"${fit(pic(p), '150px')} alt="${esc(p.nm)}" width="150" height="150">` : ''}<div class="po-sn"><small>No. ${seed(ab)} ${G.teams[ab].conf}${rec ? ` · ${rec.w}-${rec.l}` : ''}</small><b>${esc(NAME(ab))}</b></div><span class="po-sc">${n(ab)}</span></div>`; };
   const says = won ? `${esc(NAME(won))} ${k === 3 ? 'are champions' : 'win'}, ${Math.max(a, b)}-${Math.min(a, b)}` : a === b ? `Series tied ${a}-${b}` : `${esc(NAME(a > b ? A : B))} lead ${Math.max(a, b)}-${Math.min(a, b)}`;
   const on = !won && G.po.series.includes(x), mine = [A, B].includes(G.user), at = x.w + x.l;
   const game = (_, i) => { const g = x.g[i], h = HOMES[i] ? x.lo : x.hi;
@@ -498,7 +500,7 @@ const hon = (h) => [[h.mvp, 'MVP'], [h.a1, 'All-NBA First'], [h.a2, 'All-NBA Sec
 const hofOf = (id) => G.hof?.find((x) => x.id === id);
 const card = (id) => { const p = P(id), h = honors(id);
   return `<div class="ov" data-act="closecard"><div class="ovc" data-act="noop" role="dialog" aria-label="${esc(p.nm)}"><button class="x" data-act="closecard" aria-label="Close">&times;</button>
-<div class="pc"><img src="${pic(p)}" alt="" width="148" height="${FACE[p.id] ? 176 : 148}"><div><p class="ey">${p.tm ? esc(NAME(p.tm)) : p.retired ? `Retired ${SEASON(p.retired)}` : 'Free agent'}</p>
+<div class="pc"><img src="${pic(p)}"${fit(pic(p), '148px')} alt="" width="148" height="${FACE[p.id] ? 176 : 148}"><div><p class="ey">${p.tm ? esc(NAME(p.tm)) : p.retired ? `Retired ${SEASON(p.retired)}` : 'Free agent'}</p>
 <h2>${esc(p.nm)}</h2><p class="sub">${[p.pos, p.ht, `${Math.floor(p.age)} years old`, p.tm && usage(p)].filter(Boolean).join(' · ')}<br>${p.draft ? `Drafted ${p.draft.year}, round ${p.draft.round}, pick ${p.draft.pick}. ` : ''}${p.yos} year${p.yos === 1 ? '' : 's'} of service.</p>
 ${FACE[p.id] ? `<p class="pcr">${esc(FACE[p.id])} <a href="credits.html">Credits</a></p>` : ''}</div></div>
 ${strip([['mPM', sg(sp(p).rate)], ['Offense', sg((sp(p).rate + (p.lean || 0)) / 2)], ['Defense', sg((sp(p).rate - (p.lean || 0)) / 2)], ['mWAR', M.war(sp(p), 0, G.K).toFixed(1)]])}
@@ -587,7 +589,7 @@ const awardsCard = (h) => {
   const a = h?.awards;
   if (!a) return '';
   const share = (xs) => xs.map(([id, v]) => `<li><b>${v.toFixed(3)}</b><span class="w" title="${esc(P(id).nm)}">${av(P(id), 22)}${who(id)}</span></li>`).join('');
-  const win = (name, x, say) => (x ? `<div class="aw"><img src="${pic(P(x[0]))}" alt="" width="180" height="214" loading="lazy"${FACE[x[0]] ? ` title="${esc(FACE[x[0]])}"` : ''}><span>${name}</span><b>${nm(x[0])}</b><small>${[P(x[0]).tm && esc(NAME(P(x[0]).tm)), say].filter(Boolean).join(' · ')}</small></div>` : '');
+  const win = (name, x, say) => (x ? `<div class="aw"><img src="${pic(P(x[0]))}"${fit(pic(P(x[0])), '(max-width:760px) 45vw, 180px')} alt="" width="180" height="214" loading="lazy"${FACE[x[0]] ? ` title="${esc(FACE[x[0]])}"` : ''}><span>${name}</span><b>${nm(x[0])}</b><small>${[P(x[0]).tm && esc(NAME(P(x[0]).tm)), say].filter(Boolean).join(' · ')}</small></div>` : '');
   const pc = (v) => `${Math.round(100 * v)}% of the vote`;
   return `<h3>Awards · ${SEASON(h.season)}</h3><div class="aws">${win('Most Valuable Player', a.mvp[0], a.mvp[0] && pc(a.mvp[0][1]))}${win('Defensive Player', a.dpoy, a.dpoy && `${sg(a.dpoy[1])} defense`)}${win('Rookie of the Year', a.roy[0], a.roy[0] && pc(a.roy[0][1]))}${win('Sixth Man', a.smoy[0], a.smoy[0] && pc(a.smoy[0][1]))}${win('Most Improved', a.mip, a.mip && `${sg(a.mip[1])} mPM`)}</div>
 <div class="lead">${a.allNba.map((t, i) => `<div><h4>All-NBA ${['First', 'Second', 'Third'][i]} Team</h4><ul>${t.map((id) => `<li><span class="w" title="${esc(P(id).nm)}">${av(P(id), 22)}${who(id)}</span></li>`).join('')}</ul></div>`).join('')}</div>
@@ -1071,7 +1073,7 @@ VIEWS.hof = () => {
   const TH = (y) => `<thead><tr><th>Player</th><th class="n">${y}</th><th class="n">Titles</th><th>MVPs and All-NBA</th><th class="n">Odds</th></tr></thead>`;
   const soon = Object.values(G.players).filter((p) => p.retired != null && !p.hofDone && A.pHof(G, A.honorsOf(G, p)) > 0.5).sort((a, b) => a.retired - b.retired);
   const real = G.K.hof.inducted.slice().reverse(), shown = ui.hofall ? real : real.slice(0, 24);
-  const plaque = (src, name, sub, cr = '') => `<div class="pq"><img src="${src}" alt="" width="180" height="214" loading="lazy"${cr ? ` title="${esc(cr)}"` : ''}><b>${name}</b><small>${sub}</small></div>`;
+  const plaque = (src, name, sub, cr = '') => `<div class="pq"><img src="${src}"${fit(src, '(max-width:760px) 30vw, 150px')} alt="" width="180" height="214" loading="lazy"${cr ? ` title="${esc(cr)}"` : ''}><b>${name}</b><small>${sub}</small></div>`;
   const old = ([n, y]) => { const id = HALL[n]; return plaque(id ? `art/p/${id}.webp` : `${silh({ id: n })}.webp`, esc(n), `Class of ${y}`, id && FACE[id]); };
   const mine = (x) => { const p = P(x.id), n = rings(x.id).length; return plaque(pic(p), nm(x.id), `Class of ${x.y}${n ? ` · ${n} title${n > 1 ? 's' : ''}` : ''}`, FACE[x.id]); };
   return `<h2 class="oh">Inducted in your game</h2>${G.hof?.length ? `<div class="pqs">${G.hof.slice().reverse().map(mine).join('')}</div><details class="card" data-k="hofh"><summary>Their honors</summary><div class="scroll"><table class="t">${TH('Class')}<tbody>${G.hof.slice().reverse().map((x) => row(P(x.id), x.y)).join('')}</tbody></table></div></details>` : '<p class="note">No one yet. Players come up for the Hall four seasons after they retire.</p>'}
@@ -1121,7 +1123,7 @@ ACT.famore = () => { ui.more = true; render(); };
 
 function newGame() {
   const opt = (v, t, sel) => `<option value="${v}"${sel ? ' selected' : ''}>${t}</option>`;
-  const step = (img, h, s) => `<section><img src="art/f/${img}.webp" alt="" width="360" height="240"><div><h2>${h}</h2><p>${s}</p></div></section>`;
+  const step = (img, h, s) => `<section><img src="art/f/${img}.webp" srcset="art/f/${img}-m.webp 400w, art/f/${img}.webp 720w" sizes="(max-width:820px) 45vw, 250px" alt="" width="360" height="240"><div><h2>${h}</h2><p>${s}</p></div></section>`;
   return `${head('GM Game &middot; 2026–27', 'Run a club', 'Think you could do better than the real front office?')}
 <p class="dek">Take over any team on the eve of the 2026–27 season, with its real roster, contracts and picks. The other 29 clubs are run by computer GMs.</p>
 <div class="card start"><div class="nowh">Start a game</div><div class="pick"><label>Club <select id="team">${Object.entries(TEAMS).sort((a, b) => a[1].localeCompare(b[1])).map(([ab, n]) => opt(ab, esc(n))).join('')}</select></label>
