@@ -359,9 +359,11 @@ export function standings(teams, rec, r) {
   for (const conf of ['East', 'West']) {
     const T = Object.keys(teams).filter((ab) => teams[ab].conf === conf);
     const pct = (ab) => rec[ab].w / (rec[ab].w + rec[ab].l);
-    const divLead = new Set(Object.values(Object.groupBy(T, (ab) => teams[ab].div))
-      .map((d) => d.slice().sort((x, y) => pct(y) - pct(x))[0]));
     const lots = Object.fromEntries(T.map((ab) => [ab, r()]));
+    // a division's leader by the same tiebreaks as below (it went to whoever came first in the list on a tie)
+    const divLead = new Set(Object.values(Object.groupBy(T, (ab) => teams[ab].div))
+      .map((d) => d.slice().sort((x, y) => pct(y) - pct(x) || (rec[y].h2h[x] || 0) - (rec[x].h2h[y] || 0)
+        || rec[y].divW - rec[x].divW || rec[y].confW - rec[x].confW || lots[y] - lots[x])[0]));
     out[conf] = T.sort((x, y) => pct(y) - pct(x)
       || (rec[y].h2h[x] || 0) - (rec[x].h2h[y] || 0)
       || divLead.has(y) - divLead.has(x)

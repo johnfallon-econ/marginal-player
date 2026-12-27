@@ -257,9 +257,20 @@ export function validateTrade(league, tr) {
     const pre = teamSalary(T, league, s), post = pre - out.reduce((a, m) => a + charge(P[m.pid], s, f.cap), 0) + inSal + tpeIn;
     const capPost = teamSalary(T, league, s, { holds: true }) - (pre - post);
     const nOut = out.filter((m) => P[m.pid].contract && !P[m.pid].contract.twoWay).length;
+    // after the season a hard cap from rows E-J binds next season too (capNext), so it is checked against next
+    // season's commitments as well: a club just under this season's apron but over next season's was locked at
+    // it, then could sign nobody, not even at the minimum, and played the season short-handed
+    const nextOver = (lvl) => {
+      const fN = league.f[s + 1] || (league.caps && league.K && figures(s + 1, league.caps[s + 1] ?? league.caps[s] * (1 + league.K.capGrowth.mean)));
+      if (!fN) return false;
+      const keep = T.roster.filter((id) => !out.some((m) => m.pid === id)).concat(inn.filter((m) => P[m.pid].contract).map((m) => m.pid));
+      const sal = keep.reduce((a, id) => a + charge(P[id], s + 1, fN.cap), 0) + T.dead.filter((x) => x.s === s + 1).reduce((a, x) => a + x.amt, 0);
+      return sal > fN[lvl];
+    };
     const cap = (lvl, why, ej = true) => {                    // a transaction that hard-caps; ej: one of rows E-J
-      const lim = f[lvl];
-      if (post > lim) errors.push(`${ab}: ${why} is barred above the ${lvl === 'apron1' ? 'first' : 'second'} apron`);
+      const lim = f[lvl], name = lvl === 'apron1' ? 'first' : 'second';
+      if (post > lim) errors.push(`${ab}: ${why} is barred above the ${name} apron`);
+      else if (after && ej && nextOver(lvl)) errors.push(`${ab}: ${why} would hard-cap next season at the ${name} apron, which its commitments for next season are already over`);
       else { hardCaps[ab] = tighter(hardCaps[ab], lvl); (capWhy[ab] ||= []).push(why); if (after && ej) capNext[ab] = tighter(capNext[ab], lvl); }
     };
     // a club over its hard cap may still trade, so long as the trade adds no salary
@@ -301,6 +312,11 @@ export function validateTrade(league, tr) {
     const inSeason = tr.date >= d.opening && tr.date <= d.seasonEnd;
     // over the limit is not a bar: the club waives men to get back under as the trade completes
     const over = inSeason ? std - 15 : roster.length - 21;
+    // under 13 in season, a club signs men back at the minimum (fillRosters), unless a hard cap leaves no room for
+    // them: then it played on short for good (seven men out for one left a club at nine for the season)
+    const hcl = hardCaps[ab] || T.hardCap;
+    if (inSeason && std < 13 && hcl && post + (13 - std) * minSalary(0, f.cap) * seasonLeft(tr.date) > f[hcl])
+      errors.push(`${ab} would carry ${std} standard players and, hard-capped at the ${hcl === 'apron1' ? 'first' : 'second'} apron, could not sign back to 13`);
     if (over > 0) waive[ab] = over;
     if (tw > 3) errors.push(`${ab} would carry ${tw} two-way players (3 max)`);
     // a standard TPE: one player out, less back (§6(j)(1)(i)); never for a two-way
@@ -427,7 +443,8 @@ export function signLimit(league, o) {
     earlyBird: Math.max(1.75 * prior, 1.05 * avgSalary(f.cap)),
     nonBird: Math.max(1.2 * prior, 1.2 * minSalary(p.yos, f.cap), o.qo || 0),
     ntmle: Math.min(amt('ntmle'), under('apron1')), bae: Math.min(amt('bae'), under('apron1')),
-    tpmle: Math.min(amt('tpmle'), under('apron2')), roomMle: amt('roomMle'),
+    tpmle: pay + Math.min(amt('tpmle'), under('apron2')) > f.apron1 ? Math.min(amt('tpmle'), under('apron2')) : 0,   // above the first apron after
+    roomMle: amt('roomMle'),
     dpe: T.tpes.find((x) => x.dpe && x.expires >= o.date)?.amt ?? 0,
     min: minSalary(p.yos, f.cap) * seasonLeft(o.date), twoWay: twoWaySalary(f.cap),
   }[o.how] ?? Infinity;
@@ -473,7 +490,11 @@ export function validateSigning(league, o) {
     case 'dpe': {                                       // disabled player exception: one season, by March 10
       const e = T.tpes.find((x) => x.dpe && x.expires >= o.date);
       if (!e) errors.push('no live disabled player exception'); else if (y1 > e.amt) errors.push('more than the disabled player exception'); break; }
-    case 'tpmle': if (y1 > amt('tpmle')) errors.push('more than the taxpayer MLE left'); uses.tpmle = y1; hc('apron2'); break;
+    case 'tpmle': if (y1 > amt('tpmle')) errors.push('more than the taxpayer MLE left');
+      // only above the first apron after signing (CBA_REFERENCE.md): without it a club under the cap, or one
+      // that had used the non-taxpayer MLE, took both in a summer (36 times in seven simulated seasons)
+      if (after <= f.apron1) errors.push('the taxpayer MLE is for teams above the first apron after signing');
+      uses.tpmle = y1; hc('apron2'); break;
     case 'roomMle': if (!E.usedRoom && capAfter - y1 > f.cap) errors.push('the room MLE is for teams that went under the cap');
       if (y1 > amt('roomMle')) errors.push('more than the room MLE left'); uses.roomMle = y1; break;
     case 'bae': if (E.baeUsed.includes(s - 1)) errors.push('the bi-annual exception was used last season');

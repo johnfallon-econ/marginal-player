@@ -287,12 +287,15 @@ const ACT = {
   retire: () => { if (!confirm('Retire? Your career ends here; the save stays, but you cannot take another job in it.')) return; G.fired.retired = true; save(); render(); },
   path: (k) => { G.fired.path = k; save(); render(); },
   // a season out, on the path chosen (simmed lightly: no one is at your controls); all: until a club calls
+  // all: season after season in this one step, until a club calls (it re-entered step on a 50 ms timer, which
+  // step's busy guard dropped whenever saving the game took longer, so it stopped after one season)
   away: (all) => { const f = G.fired, k = f.path || 'away';
     step(`${f.out > 1 ? `Season ${f.out} out` : 'A season out'}: ${GM.PATHS[k].label.toLowerCase()}`, async () => {
-      G.lite = true; try { await L.toNextDraft(G, r, (date, k) => tradeWindow(date, L.TRADES[k], null)); } finally { delete G.lite; }
-      (f.log ||= []).push({ s: G.season, path: k }); f.out += 1; f.s = G.season;
-      const o = GM.offers(G, r, f.out, k); f.offers = o.clubs.map((ab) => ({ ab, ...O.terms(G, r, G.season + 1, ab) })); f.h = o.h;
-      if (all && !f.offers.length) setTimeout(() => ACT.away(true), 50);
+      do {
+        G.lite = true; try { await L.toNextDraft(G, r, (date, k) => tradeWindow(date, L.TRADES[k], null)); } finally { delete G.lite; }
+        (f.log ||= []).push({ s: G.season, path: k }); f.out += 1; f.s = G.season;
+        const o = GM.offers(G, r, f.out, k); f.offers = o.clubs.map((ab) => ({ ab, ...O.terms(G, r, G.season + 1, ab) })); f.h = o.h;
+      } while (all && !f.offers.length);
     }); },
   staff: () => { G.staffSigns = G.staffSigns === false; save(); render(); },
   fit: () => { G.fit = G.fit === false; L.setLeagueNet(G); oddsMemo = {}; save(); render(); },   // projections and odds follow at once
@@ -1164,7 +1167,8 @@ const current = async (g) => { const d = await data(), G_ = { ...g, K: { ...d.le
   const ro = S.rng((G_.seed ?? 1) + 7);
   for (const ab in G_.teams) if (G_.teams[ab].taxTol == null) GM.owner(G_, ab, ro);
   // a save's out-of-work GMs: no one past the years anyone has come back from, and no one who has died
-  G_.gmPool = (G_.gmPool || []).filter((x) => x.out <= GM.POOL_OUT && !d.league.gms.dead.includes(x.n));
+  // (only if the save has a pool: one from before GMs has none, and an empty array here hid it from GM.init below)
+  if (G_.gmPool) G_.gmPool = G_.gmPool.filter((x) => x.out <= GM.POOL_OUT && !d.league.gms.dead.includes(x.n));
   // a save from before contracts: its calls and offers were clubs alone, now each with its terms
   const withTerms = (L) => L.map((x) => (typeof x === 'string' ? { ab: x, ...O.terms(G_, S.rng(1), G_.season + 1, x) } : x));
   if (G_.calls) G_.calls = withTerms(G_.calls); if (G_.fired?.offers) G_.fired.offers = withTerms(G_.fired.offers);

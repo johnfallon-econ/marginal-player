@@ -885,7 +885,10 @@ function retire(G, r) {
   const K = G.K.retire, P = G.players;
   const pRet = (p) => { const l = p.log?.at(-1); if (!l?.mpg || (p.age < 30 && C.yearOf(p.contract, G.season)?.gtd > 0)) return 0;
     return 1 / (1 + Math.exp(-(K.const + K.age_27 * (p.age - 27) + K.rating * p.rate + K.log_mpg * Math.log(l.mpg) + K.mpg * l.mpg))); };
-  const out = (p, ab) => { p.retired = G.season; delete p.tm; p.contract = null; G.log.push({ date: G.date, type: 'retire', team: ab, pid: p.id }); };
+  // his cap hold and qualifying-offer rights go with him: newLeagueYear set them before this runs, and a
+  // retired man's hold went on cutting into his old club's room
+  const out = (p, ab) => { p.retired = G.season; delete p.tm; p.contract = null; G.log.push({ date: G.date, type: 'retire', team: ab, pid: p.id });
+    for (const T of Object.values(G.teams)) { T.holds = (T.holds || []).filter((h) => h.pid !== p.id); T.rfa = (T.rfa || []).filter((id) => id !== p.id); } };
   for (const [ab, T] of Object.entries(G.teams)) T.roster = T.roster.filter((id) => { const p = P[id]; if (r() < pRet(p)) { out(p, ab); return false; } return true; });
   G.fa = G.fa.filter((id) => { const p = P[id]; if ((p.idle || 0) >= 1 || r() < pRet(p)) { out(p, p.freeFrom || null); return false; } return true; });
 }

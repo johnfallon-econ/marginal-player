@@ -267,7 +267,8 @@ export function payIn(G, x, trade, g, league, payer, payee, nd = () => need(G, x
       .map((id) => ({ id, mv: { pid: id, from: payee, to: payer }, v: -playerWorth(G, payee, P[id], x.modes[payee]) })))
     .filter((c) => c.v > 0).sort((a, b) => a.v - b.v);
   while (g(payee) <= nd() && trade.picks.length + trade.swaps.length < MAX_PICKS && pool.length) {
-    const i = pool.findIndex((c) => c.v > nd() - g(payee)), c = pool.splice(i < 0 ? pool.length - 1 : i, 1)[0], into = c.pk ? trade.picks : c.sw ? trade.swaps : trade.moves;
+    // the shortfall once a pass: nd() and g() value the whole trade, and they were called for every candidate
+    const short = nd() - g(payee), i = pool.findIndex((c) => c.v > short), c = pool.splice(i < 0 ? pool.length - 1 : i, 1)[0], into = c.pk ? trade.picks : c.sw ? trade.swaps : trade.moves;
     into.push(c.pk || c.sw || c.mv);
     if (g(payer) <= 0 || !C.validateTrade(league, trade).ok) into.pop();
     else for (let j = pool.length - 1; j >= 0; j--) if (pool[j].id === c.id) pool.splice(j, 1);   // one use of each pick
