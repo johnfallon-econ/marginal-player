@@ -335,6 +335,8 @@ function drawPlayer(id) {
     fig.querySelector("img").alt = "Illustrated portrait of " + c.nm;
     const cap = fig.querySelector("figcaption");
     cap.textContent = cr + ". ";
+    // a photographer who asked for a link gets it here too (site_art.CAPTION_LINKS)
+    cap.innerHTML = cap.innerHTML.replace("Steve Lipofsky (basketballphoto.com)", '<a href="https://basketballphoto.com/NBA_Basketball_Photographs.htm">Steve Lipofsky (basketballphoto.com)</a>');
     cap.insertAdjacentHTML("beforeend", `<a href="credits.html#p${id}">Credits</a>`);
   }
   const first = c.s[0], last = c.s[c.s.length - 1];
