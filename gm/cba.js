@@ -218,6 +218,35 @@ export function tradableFrom(p) {
   }
 }
 
+// No trades during the July moratorium (By-Laws §4.01(a)).
+const moratorium = (date) => { const d = seasonDates(seasonOf(date)); return date >= d.start && date < d.moratoriumEnd; };
+const NO_JULY = (d) => `no trades until the July moratorium ends on ${d.moratoriumEnd}`;
+// Why p cannot be traded on `date`, in words; nothing if he can.
+export function untradable(league, p, date) {
+  const s = seasonOf(date), d = seasonDates(s), c = p.contract, t = tradableFrom(p), nx = c && yearOf(c, s + 1), e = [];
+  if (moratorium(date)) e.push(NO_JULY(d));
+  if (date > d.deadline && !league.seasonOver) e.push('the trade deadline has passed');
+  else if (date > d.deadline && c && (!nx || nx.opt)) e.push(`${p.nm}'s deal is or could be up: it cannot be traded after the deadline`);   // §8(c)
+  // before signing, draft rights trade freely
+  if (t && date < t && date >= c.signed) e.push(`${p.nm} cannot be traded until ${t}`);
+  return e;
+}
+// The clubs that traded a man now waived, and when each may sign him: a year after, or the July his deal would have ended (§8(h)).
+export const barred = (c) => (c.sent || []).map((x) => { const end = iso(c.years.at(-1).s + 1, 7, 1), yr = addMonths(x.date, 12); return { ab: x.ab, until: yr < end ? yr : end }; });
+// The season a trade belongs to: from one Finals to the next, so a June trade belongs to the season to come.
+export const tradeSeason = (date) => seasonOf(date) + (date > seasonDates(seasonOf(date)).seasonEnd);
+// Until when p's salary cannot be combined with another man's in a trade: two months from a trade his club made
+// without cap room; one made by Dec 16 stops counting the day before the deadline (§6(j)(4)). Null if it can be.
+function combinableFrom(p, date) {
+  const a = p.contract?.acquired;
+  if (!a) return null;
+  const s = seasonOf(a), eve = new Date(Date.parse(seasonDates(s).deadline) - 864e5).toISOString().slice(0, 10), two = addMonths(a, 2);
+  const t = a >= seasonDates(s).start && a <= iso(s, 12, 16) && eve < two ? eve : two;
+  return date < t ? t : null;
+}
+// Whether the salaries coming in (ins) can be shared out so each group going out covers its own (caps).
+const covers = (ins, caps) => !ins.length || caps.some((c, i) => c >= ins[0] && caps.indexOf(c) === i && covers(ins.slice(1), caps.map((x, j) => (j === i ? x - ins[0] : x))));
+
 // The salary a team may take back for `out` sent, by where its apron salary lands (§6(j)).
 export function maxIncoming(out, nOut, post, f) {
   if (post > f.apron1) return { amt: out, rule: 'match100' };                  // $250K gone (§6(j)(3))
@@ -230,14 +259,15 @@ export function maxIncoming(out, nOut, post, f) {
 // trade: { date, moves: [{ pid, from, to }], picks: [{ id, from, to, prot? }], swaps: [{ y, r, from, to }], cash: [{ from, to, amt }],
 //          tpe: { [team]: [{ pid, tpeIndex }] } }   -- absorb an incoming player into a TPE
 // league: the game, its picks the assets in play (picks.js assets) and its ledger the pick ledger.
-// Returns { ok, errors: [...], hardCaps: { team: 'apron1'|'apron2' }, capWhy: { team: [why] }, capNext: { team: level }, newTpes: { team: [...] }, waive: { team: n } }
+// Returns { ok, errors: [...], hardCaps: { team: 'apron1'|'apron2' }, capWhy: { team: [why] }, capNext: { team: level }, newTpes: { team: [...] }, waive: { team: n }, room: { team: whether it had the cap room } }
 // capNext: the hard caps that also bind next season -- rows E-J made after the regular season (§2(e)(2)(ii))
 // (waive: men a club must let go to get back under the roster limit)
 export function validateTrade(league, tr) {
   const s = seasonOf(tr.date), f = league.f[s], d = seasonDates(s), P = league.players;
-  const errors = [], hardCaps = {}, capWhy = {}, capNext = {}, newTpes = {}, waive = {}, after = tr.date > seasonDates(s).seasonEnd;
+  const errors = [], hardCaps = {}, capWhy = {}, capNext = {}, newTpes = {}, waive = {}, room = {}, after = tr.date > seasonDates(s).seasonEnd;
   const tighter = (a, b) => (a === 'apron1' || b === 'apron1' ? 'apron1' : a || b);
-  if (tr.date > d.deadline && tr.date <= d.end && !league.seasonOver)
+  if (moratorium(tr.date)) errors.push(NO_JULY(d));
+  if (tr.date > d.deadline && !league.seasonOver)
     errors.push('the trade deadline has passed');
   const teams = [...new Set([...tr.moves.flatMap((m) => [m.from, m.to]),
     ...(tr.picks || []).flatMap((m) => [m.from, m.to]), ...(tr.swaps || []).flatMap((m) => [m.from, m.to]), ...(tr.cash || []).flatMap((m) => [m.from, m.to])])];
@@ -246,12 +276,11 @@ export function validateTrade(league, tr) {
     for (const m of out) {
       // a man under contract is on the roster; one unsigned, his draft rights held abroad or since the draft
       if (!(P[m.pid].contract ? T.roster : T.rights ?? []).includes(m.pid)) errors.push(`${ab} does not hold ${P[m.pid].nm}`);
-      const t = tradableFrom(P[m.pid]);
-      const c = P[m.pid].contract, nx = c && yearOf(c, s + 1);
-      if (tr.date > d.deadline && c && (!nx || nx.opt)) errors.push(`${P[m.pid].nm}'s deal is or could be up: it cannot be traded after the deadline`);   // §8(c)
-      // before signing, draft rights trade freely
-      if (t && tr.date < t && tr.date >= P[m.pid].contract.signed) errors.push(`${P[m.pid].nm} cannot be traded until ${t}`);
+      errors.push(...untradable(league, P[m.pid], tr.date).filter((e) => !errors.includes(e)));
     }
+    // a club cannot trade back for a man it traded away since the last Finals, unless he has signed a new deal since
+    const k = tradeSeason(tr.date);
+    for (const m of inn) if (P[m.pid].contract?.sent?.some((x) => x.ab === ab && x.k === k)) errors.push(`${ab} traded ${P[m.pid].nm} away and cannot trade for him again until the ${k}-${String(k + 1).slice(2)} season is over`);
     const absorbed = new Set((tr.tpe?.[ab] || []).map((x) => x.pid));
     const outSal = out.reduce((a, m) => a + outgoingSalary(P[m.pid], tr.date), 0);
     const inSal = inn.filter((m) => !absorbed.has(m.pid)).reduce((a, m) => a + charge(P[m.pid], s, f.cap), 0);
@@ -308,17 +337,34 @@ export function validateTrade(league, tr) {
       if (post > f.apron2) errors.push(`${ab} cannot aggregate salaries above the second apron`);
       else cap('apron2', 'aggregating salaries');
     }
+    room[ab] = capPost <= f.cap + 250_000;
+    // men who go out against their own salary alone (ms): the men coming in must split up so that it works
+    const combining = nOut >= 2 && inSal > 0 && !room[ab];
+    const works = (ms) => {
+      const sal = (xs) => xs.reduce((a, m) => a + outgoingSalary(P[m.pid], tr.date), 0), rest = out.filter((m) => !ms.includes(m));
+      const most = (xs) => (inSal > outSal + 250_000 ? maxIncoming(sal(xs), xs.length, post, f).amt : sal(xs) + (post > f.apron1 ? 0 : 250_000));
+      return covers(inn.filter((m) => !absorbed.has(m.pid)).map((m) => charge(P[m.pid], s, f.cap)).sort((a, b) => b - a), [...ms.map((m) => [m]), ...(rest.length ? [rest] : [])].map(most));
+    };
+    // a man lately traded for (§6(j)(4)(i))
+    const fresh = combining ? out.filter((m) => combinableFrom(P[m.pid], tr.date)) : [];
+    if (fresh.length && !works(fresh))
+      errors.push(`${ab} traded for ${fresh.map((m) => P[m.pid].nm).join(' and ')} too recently to combine his salary with another player's before ${fresh.map((m) => combinableFrom(P[m.pid], tr.date)).sort().at(-1)}`);
+    // three or more combined for fewer: one man on a minimum deal at most, but from Dec 15 to the deadline (§6(j)(4)(ii))
+    const mins = combining && nOut >= 3 && inn.length < nOut && !(tr.date >= d.dec15 && tr.date <= d.deadline) ? out.filter((m) => P[m.pid].contract?.how === 'min' && yearOf(P[m.pid].contract, s + after))
+      .sort((x, y) => outgoingSalary(P[y.pid], tr.date) - outgoingSalary(P[x.pid], tr.date)).slice(1) : [];
+    if (mins.length && !works([...new Set([...fresh, ...mins])]))
+      errors.push(`${ab} can combine only one minimum contract when it sends three or more players for fewer, except from December 15 to the trade deadline`);
     // roster limits after the trade
     const roster = T.roster.filter((id) => !out.some((m) => m.pid === id)).concat(inn.filter((m) => P[m.pid].contract).map((m) => m.pid));
     const std = roster.filter((id) => !P[id].contract.twoWay).length, tw = roster.length - std;
     const inSeason = tr.date >= d.opening && tr.date <= d.seasonEnd;
     // over the limit is not a bar: the club waives men to get back under as the trade completes
     const over = inSeason ? std - 15 : roster.length - 21;
-    // under 13 in season, a club signs men back at the minimum (fillRosters), unless a hard cap leaves no room for
+    // under 14 in season (By-Laws §6.03), a club signs men back at the minimum (fillRosters), unless a hard cap leaves no room for
     // them: then it played on short for good (seven men out for one left a club at nine for the season)
     const hcl = hardCaps[ab] || T.hardCap;
-    if (inSeason && std < 13 && hcl && post + (13 - std) * minSalary(0, f.cap) * seasonLeft(tr.date) > f[hcl])
-      errors.push(`${ab} would carry ${std} standard players and, hard-capped at the ${hcl === 'apron1' ? 'first' : 'second'} apron, could not sign back to 13`);
+    if (inSeason && std < 14 && hcl && post + (14 - std) * minSalary(0, f.cap) * seasonLeft(tr.date) > f[hcl])
+      errors.push(`${ab} would carry ${std} standard players and, hard-capped at the ${hcl === 'apron1' ? 'first' : 'second'} apron, could not sign back to 14`);
     if (over > 0) waive[ab] = over;
     if (tw > 3) errors.push(`${ab} would carry ${tw} two-way players (3 max)`);
     // a standard TPE: one player out, less back (§6(j)(1)(i)); never for a two-way
@@ -336,10 +382,10 @@ export function validateTrade(league, tr) {
   for (const pk of tr.picks || []) errors.push(...pickTradeErrors(league, pk, s));
   for (const sw of tr.swaps || []) errors.push(...swapErrors(league, sw, s));
   if ((tr.picks || []).length) for (const ab of teams) errors.push(...stepien(league, ab, tr, s));
-  return { ok: errors.length === 0, errors, hardCaps, capWhy, capNext, newTpes, waive };
+  return { ok: errors.length === 0, errors, hardCaps, capWhy, capNext, newTpes, waive, room };
 }
 
-// Picks: no further than seven drafts out; a second-apron team's frozen first stays put
+// Picks: none past the seventh draft from now; a second-apron team's frozen first stays put
 // (Art. VII §2(f)). Draft year y is the draft held in June of season y-1. league.picks: the
 // assets in play (picks.js assets); a pick may take a new protection from the top of its round,
 // if it carries no terms already, and not top-12 to top-15 on a first (the 2027 lottery reform).
@@ -348,7 +394,7 @@ function pickTradeErrors(league, pk, s) {
   if (!p) return [`unknown pick ${pk.id}`];
   const name = p.kind === 'claim' ? `the ${p.year} claim to ${p.terms[0]}` : `${p.year} ${p.origin} ${p.round === 1 ? '1st' : '2nd'}`;
   if (p.holder !== pk.from) e.push(`${pk.from} does not hold ${name}`);
-  if (p.year > s + 1 + 7) e.push(`the ${p.year} draft is more than seven drafts out`);
+  if (p.year > Pk.lastYear(s, league.lastDraft)) e.push(`the ${p.year} draft is more than seven drafts out`);
   if (p.frozen) e.push(`${p.origin}'s ${p.year} first is frozen by the second apron`);
   if (pk.prot) {
     const [lo, hi] = pk.prot, top = 30 * (p.round - 1);
@@ -362,17 +408,17 @@ function pickTradeErrors(league, pk, s) {
 // carrying no terms, within seven drafts.
 function swapErrors(league, sw, s) {
   const e = [], clean = (ab) => { const p = league.picks[`${ab}|${sw.y}|${sw.r}`]; return p && p.holder === ab && !p.prot && !p.terms.length; };
-  if (sw.y > s + 1 + 7) e.push(`the ${sw.y} draft is more than seven drafts out`);
+  if (sw.y > Pk.lastYear(s, league.lastDraft)) e.push(`the ${sw.y} draft is more than seven drafts out`);
   for (const ab of [sw.from, sw.to]) if (!clean(ab)) e.push(`${ab} does not hold its own ${sw.y} ${sw.r === 1 ? '1st' : '2nd'} free of terms, so it cannot be in a new swap`);
   return e;
 }
 // Stepien rule: never without a first-round pick in two consecutive future drafts. A first counts
-// when nothing can take it away (picks.js sureFirst: a protection or cascade can, a swap cannot).
+// when the club is sure to end up with one, its own or another's (picks.js sureFirst).
 // A trade is refused only for a gap it CREATES: real clubs start in tangles the rule allows.
 function stepien(league, ab, tr, s) {
   const L0 = { teams: league.teams, picks: league.ledger, swaps: league.swaps || {} }, L1 = Pk.after(L0, tr);
   const y0 = Math.max(s + 1, (league.draft?.year || league.lastDraft || 0) + 1);
-  const gaps = (L) => { const g = []; for (let y = y0; y < s + 1 + 7; y++) if (!Pk.sureFirst(L0, L.picks, L.swaps, ab, y) && !Pk.sureFirst(L0, L.picks, L.swaps, ab, y + 1)) g.push(y); return g; };
+  const gaps = (L) => { const g = []; for (let y = y0; y < Pk.lastYear(s, league.lastDraft); y++) if (!Pk.sureFirst(L0, L.picks, L.swaps, ab, y) && !Pk.sureFirst(L0, L.picks, L.swaps, ab, y + 1)) g.push(y); return g; };
   const before = memo(league, `st|${ab}|${s}`, () => gaps(L0)), y = gaps(L1).find((x) => !before.includes(x));
   return y ? [`${ab} would have no first-round pick in ${y} and ${y + 1} (Stepien rule)`] : [];
 }
@@ -512,6 +558,9 @@ export function validateSigning(league, o) {
     case 'second': if (p.draft?.team !== o.team || p.draft.round !== 2) errors.push('the second-round exception is for the team\'s own second-round pick');
       if (y1 > minSalary(o.years.length >= 4 ? 2 : 1, f.cap)) errors.push('above the second-round exception'); break;
   }
+  // traded away and then waived: not back with the club that traded him for a year, or until his old deal would have ended (§8(h))
+  const back = p.sent?.find((x) => x.ab === o.team && o.date < x.until);
+  if (back) errors.push(`you traded him away: you cannot sign him until ${back.until}`);
   if (T.hardCap && after > f[T.hardCap]) errors.push(`hard-capped at the ${T.hardCap === 'apron1' ? 'first' : 'second'} apron`);
   if (p.waived?.s === s && p.waived.sal > f.ntmle && o.date >= d.opening) hc('apron1');     // buyout rule (row D)
   const std = T.roster.filter((id) => !league.players[id].contract?.twoWay).length;

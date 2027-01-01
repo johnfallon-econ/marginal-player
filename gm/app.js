@@ -106,7 +106,7 @@ const NEXT = {
     const w = G.cur.win, to = ['Sim to Dec 15', 'Sim to the trade deadline', 'Sim the rest of the season'][w];
     const rec = G.cur.record[G.user], n = std(me()).length, over = std(me()).filter((id) => !P(id).contract.tenDay).length;   // a 10-day man under the hardship exception may be a 16th
     if (over > 15) return [`You carry ${over} standard contracts after the trade: waive down to 15 before the next game.`, btn('autocut', 'Make the cuts for me'), btn('go', 'Choose the cuts', 'roster')];
-    if (n < 13) return [`You carry ${n} standard contracts after the trade: sign up to 13 before the next game.`, btn('autofill', 'Sign the best left at the minimum'), btn('go', 'Choose free agents', 'fa')];
+    if (n < 14) return [`You carry ${n} standard contracts after the trade: sign up to 14 before the next game.`, btn('autofill', 'Sign the best left at the minimum'), btn('go', 'Choose free agents', 'fa')];
     const lost = k === 'done' && w === 0 && [c.final, ...c.sf].find((g) => g && g.w && g.w !== G.user && (g.h === G.user || g.a === G.user));
     return [`${lost ? `You lost the Cup ${lost.round === 'sf' ? 'semifinal' : 'final'} to the ${esc(NAME(lost.w))} by ${Math.abs(lost.m)}. ` : ''}${rec.w}-${rec.l} after ${rec.w + rec.l} games. ${w < 2 ? 'Clubs can trade until the deadline.' : G.date === C.seasonDates(G.season).deadline ? 'Today is the trade deadline: offers on the table can still be taken, and trades made; after this, no more.' : 'The deadline has passed.'}`, btn('sim', to)];
   },
@@ -126,7 +126,7 @@ const NEXT = {
     const next = G.draft.order.slice(G.draft.picks.length).find((e) => e.holder === G.user);
     return [`Pick ${c.slot}: the ${NAME(c.holder)} are on the clock. ${next ? `Your next pick is ${next.slot}, ${next.slot - c.slot} away.` : 'You have no more picks.'} Trade for a pick before it is made.`,
       btn('dnext', 'Next pick'), btn('dnext', 'Next 5 picks', 5), btn('dto', next ? 'Sim to my pick' : 'Sim the rest'), btn('go', 'Draft board', 'draft'), btn('tradeclock', `Trade with ${c.holder}`, c.holder)]; },
-  freeagency: () => G.fa_ ? [`Free agency, day ${G.fa_.day}.${Object.keys(G.fa_.sheets).length ? ' A rival has signed one of your restricted free agents to an offer sheet: match or let him go.' : ''}`,
+  freeagency: () => G.fa_ ? [`Free agency, ${faDayOf()}.${Object.keys(G.fa_.sheets).length ? ' A rival has signed one of your restricted free agents to an offer sheet: match or let him go.' : ''}`,
     btn('faday', 'Next day'), btn('farest', 'Sim to the end of free agency'), btn('go', 'Free agents', 'fa')]
     : ['Your own free agents first: choose whom to re-sign.', btn('go', 'Re-sign', 'resign')],
 };
@@ -215,11 +215,11 @@ const ACT = {
   }),
   market: () => step('Free agency opens', () => {
     const no = [];
-    L.faStart(G, r, { resign: (p) => { if (!G.choices[`re|${p.id}`]) return false; const v = O.veto(G, L.resignTerms(G, G.user, p).sal); if (v) no.push(`${p.nm}: ${v}`); return !v; } }); G.myOffers = []; G.matchAns = {}; view = 'fa';
+    L.faStart(G, r, { resign: (p) => { if (!G.choices[`re|${p.id}`]) return false; const v = O.veto(G, L.resignTerms(G, G.user, p).sal); if (v) no.push(`${p.nm}: ${v}`); return !v; } }); G.myOffers = []; G.faMade = {}; G.matchAns = {}; view = 'fa';
     G.ownerSay = no.length ? no.join(' ') : null;
   }),
   faday: () => step('Free agency', faDay),
-  farest: () => step('Free agency', async () => { while (G.phase === 'freeagency' && !Object.keys(G.fa_.sheets).length) await faDay(); }),
+  farest: () => step('Free agency', async () => { let first = true; while (G.phase === 'freeagency' && !Object.keys(G.fa_.sheets).length && (first || !Object.keys(G.fa_.calls).length)) { first = false; await faDay(); } }),
   match: (a) => { const [pid, v] = a.split('|'), no = v === '1' && O.veto(G, G.fa_.sheets[pid].sal); if (no) return alert(no); G.matchAns[pid] = v === '1'; render(); },
   offer: () => {
     const p = P(ui.pid), how = $('#how').value, o = { pid: p.id, ab: G.user, how, sal: how === 'min' ? minNow(p) : how === 'twoWay' ? C.twoWaySalary(F().cap) : Math.round(+$('#sal').value * 1e6), years: ['min', 'twoWay', 'bae', 'tpmle'].includes(how) ? Math.min(+$('#yrs').value, 2) : +$('#yrs').value };
@@ -232,7 +232,7 @@ const ACT = {
     }
     G.myOffers = G.myOffers.filter((x) => x.pid !== p.id).concat(o); ui = {}; save(); render();
   },
-  unoffer: (pid) => { G.myOffers = G.myOffers.filter((x) => x.pid !== pid); save(); render(); },
+  unoffer: (pid) => { delete G.faMade?.[pid]; G.myOffers = G.myOffers.filter((x) => x.pid !== pid); save(); render(); },
   // answer the agent: meet his number, or beat the rival's offer (more in all, over the same years)
   meet: (pid) => reoffer(pid, (o) => need(P(pid))),
   beat: (pid) => reoffer(pid, (o) => { const t = G.fa_.resp[pid].top; return Math.ceil((t.sal * t.years / o.years + 1) / 1e4) * 1e4; }),
@@ -262,7 +262,7 @@ const ACT = {
   prot: (el) => { const n = +el.value, [, id] = el.dataset.arg.split('#'), r = +id.split('|')[2]; ui.prot[id] = n ? [1 + 30 * (r - 1), n + 30 * (r - 1)] : null; ui.verdict = null; render(); },
   tsw: (k) => { const [side, y] = k.split('#'), m = side === 'give' ? ui.swGive : ui.swGet; m[y] = !m[y]; ui.verdict = null; render(); },
   tk: (k) => { const [side, id] = k.split('#'); ui[side][id] = !ui[side][id]; ui.verdict = null; render(); },
-  take: (i) => { const j = X.judge(G, G.offers[+i].trade ?? G.offers[+i]);
+  take: (i) => { const j = X.judge(G, asOf(G.offers[+i]));
     if (!j.ok) { alert(`No longer allowed: ${j.errors.join('; ')}`); G.offers.splice(+i, 1); return render(); }
     const no = O.veto(G, payUp(j.trade)); if (no) return alert(no);
     if (hcText(j.res) && !confirm(hcText(j.res))) return;
@@ -275,7 +275,10 @@ const ACT = {
   // the trading block: the men ticked to send, shopped to every club
   shop: () => { const ids = Object.keys(ui.give).filter((k) => ui.give[k] && G.players[k]);
     if (!ids.length) { alert('Pick the players you want to shop from your roster first.'); return; }
-    step('Shopping them around', () => { G.offers = X.offersFor(G, G.user, 6, ids); view = 'home'; ui = {}; if (!G.offers.length) alert('No club made an offer.'); }); },
+    // the men who cannot be traded, and why; the rest are shopped
+    const no = ids.map((id) => C.untradable(G, P(id), G.date)), on = ids.filter((_, i) => !no[i].length), why = [...new Set(no.flat())].map((e) => `${e.replace(/\b\d{4}-\d\d-\d\d\b/g, DAY)}.`).join('\n');
+    if (why) alert(why[0].toUpperCase() + why.slice(1));
+    if (on.length) step('Shopping them around', () => { G.offers = X.offersFor(G, G.user, 6, on); view = 'home'; ui = {}; if (!G.offers.length) alert(`No club made an offer for ${on.map((id) => P(id).nm).join(' or ')}.`); }); },
   tclear: () => { ui = { partner: ui.partner, give: {}, get: {} }; render(); },
   propose: () => { ui.verdict = judgeTrade(tradeOf()); render(); },
   accept: () => step('Trade', () => { const t = tradeOf(); if (!judgeTrade(t).accept) throw new Error('The deal fell through.');
@@ -331,11 +334,19 @@ function reoffer(pid, salOf) {
   const no = O.veto(G, sal); if (no) { ui.err = no; return render(); }
   o.sal = sal; ui.err = null; save(); render();
 }
+// the day of the summer market; past the last, it is open only for the user's answers
+const faDayOf = () => (G.fa_.day > L.FA_DAYS ? 'last answers' : `day ${G.fa_.day} of ${L.FA_DAYS}`);
 async function faDay() {
   const ok = G.myOffers.filter((o) => G.fa.includes(o.pid));
+  for (const o of ok) (G.faMade ||= {})[o.pid] = o.sal;
   const done = L.faDay(G, r, { offers: ok, match: G.matchAns });
   G.myOffers = G.myOffers.filter((o) => G.fa.includes(o.pid)); G.matchAns = {};
-  if (done) { L.faEnd(G, r); await tradeWindow(`${G.season}-09-20`, L.TRADES.summer); G.phase = 'preseason'; G.offers = X.offersFor(G); view = 'home'; }
+  const rfa = me().rfa || [];
+  if (done) { L.faEnd(G, r); G.myOffers = [];
+    // how every offer of the summer ended, and who of the user's own took his qualifying offer
+    const made = G.faMade || {}, end = (p) => (p.tm ? `signed with ${p.tm === G.user ? 'you' : `the ${NAME(p.tm)}`} for ${$M(C.yearOf(p.contract, G.season).sal)}` : 'is still unsigned, and your offer has lapsed');
+    G.faSay = ['Free agency is over.', ...Object.entries(made).map(([pid, sal]) => `${P(pid).nm}, offered ${$M(sal)}, ${end(P(pid))}.`),
+      ...rfa.filter((id) => P(id).tm === G.user && !made[id]).map((id) => `${P(id).nm} took your qualifying offer.`), 'Whoever is left signs on the spot, on the Free agents tab, for half his summer ask or better.'].join(' '); await tradeWindow(`${G.season}-09-20`, L.TRADES.summer); G.phase = 'preseason'; G.offers = X.offersFor(G); view = 'home'; }
 }
 const slotOf = (k) => { const [o, y, rd] = k.split('|'); return G.draft?.year === +y ? G.draft.order.find((e) => e.origin === o && (e.slot <= 30) === (rd === '1'))?.slot : null; };
 const RD = (r) => (+r === 1 ? '1st' : '2nd'), top = (p, r) => `top-${p[1] - 30 * (r - 1)} protected`;
@@ -389,6 +400,8 @@ const tradeOf = () => {
 // a trade that hard-caps the user's club, or tightens its hard cap, says so before it is made (text; '' if not)
 const hcText = (res) => { const lvl = res.hardCaps?.[G.user], cur = me().hardCap; if (!lvl || cur === 'apron1' || cur === lvl) return '';
   return `This trade hard-caps you at the ${lvl === 'apron1' ? 'first' : 'second'} apron (${res.capWhy[G.user].join(', ')}): your payroll cannot go above ${$M(F()[lvl])} for the rest of the season${res.capNext?.[G.user] ? ' and all of next season (made after the regular season, it binds next season too)' : ''}, so no signing or trade can take it there. You are ${$R(F()[lvl] - C.teamSalary(me(), G, G.season))} under it now.`; };
+// an offer as it stands today: its date and trade exceptions are worked out afresh
+const asOf = (o) => ({ ...(o.trade ?? o), date: G.date, tpe: undefined });
 const hcWarn = (res) => (hcText(res) ? `<p class="bad">${esc(hcText(res))}</p>` : '');
 const judgeTrade = (t, g = structuredClone(G)) => { for (const [ab, pid] of t.sat) L.satSign(g, ab, g.players[pid]); return X.judge(g, { moves: t.moves, picks: t.picks, swaps: t.swaps }); };
 
@@ -721,9 +734,10 @@ function faCards() {
     return `<span class="good">That meets his ask.</span> He decides tomorrow, unless someone offers more.`; };
   const done = Object.entries(resp).filter(([, x]) => ['signed', 'lost'].includes(x.status));
   const line = (x) => `<li>${nm(x.pid)} <small>${Math.floor(P(x.pid).age)} · ${sg(sp(P(x.pid)).rate)} · ${wr(P(x.pid))}</small> to <b>${x.team}</b>, ${$M(x.sal)} × ${x.years}</li>`;
-  return `<div class="card"><h3>Your offers · day ${st.day}</h3>${G.myOffers.map((o) => `<div class="off"><b>${nm(o.pid)}</b>: ${$M(o.sal)} × ${o.years} (${HOW[o.how] || o.how}) ${btn('unoffer', 'Withdraw', o.pid, 'ghost')}<br><small>${say(o)}</small></div>`).join('') || '<p>None out. Open a player below to make one.</p>'}
+  return `<div class="card"><h3>Your offers · ${faDayOf()}</h3>${st.day >= L.FA_DAYS ? `<p class="bad">${st.day > L.FA_DAYS ? 'The market closes once you have given your last answers.' : 'The last day: the market closes after today.'} An offer short of his ask lapses then.</p>` : ''}${G.myOffers.map((o) => `<div class="off"><b>${nm(o.pid)}</b>: ${$M(o.sal)} × ${o.years} (${HOW[o.how] || o.how}) ${btn('unoffer', 'Withdraw', o.pid, 'ghost')}<br><small>${say(o)}</small></div>`).join('') || '<p>None out. Open a player below to make one.</p>'}
 ${ui.err ? `<p class="bad">${esc(ui.err)}</p>` : ''}${done.length ? `<p>${done.map(([pid, x]) => x.status === 'signed' ? `<span class="good">${nm(pid)} signed with you.</span>` : `<span class="bad">${nm(pid)} took the ${esc(NAME(x.top.ab))}' offer, ${$M(x.top.sal)} × ${x.top.years}.</span>`).join(' ')}</p>` : ''}
-<p class="note">A player takes the richest offer that meets his ask; asks fall about 2.5% a day. When a rival tops an offer of yours that meets his ask, his agent gives you a day to beat it.</p>
+<p class="note">A player takes the richest offer that meets his ask; asks fall about 2.5% a day. When a rival tops an offer of yours that meets his ask, his agent gives you a day to beat it, the last day included.</p>
+<p class="note">The market closes after day ${L.FA_DAYS}, or from day 6 on after a day when no club makes an offer. Offers still out then lapse, your restricted free agents still unsigned take their qualifying offers, and the other clubs fill their rosters at the minimum. Whoever is left will sign with you on the spot for half his summer ask or better, and once the season starts the other clubs pick from them at the minimum. A player nobody signs all season is out of the league after it.</p>
 <div class="row">${btn('faday', 'Next day')}${btn('farest', 'Sim to the end')}</div></div>
 ${today.length ? `<div class="card"><h3>Signed today</h3><ul class="log">${today.sort((a, b) => b.sal - a.sal).map(line).join('')}</ul></div>` : ''}
 ${summer.length ? `<details class="card"><summary>Every signing this summer (${summer.length})</summary><ul class="log">${summer.map(line).join('')}</ul></details>` : ''}`;
@@ -842,8 +856,9 @@ const VIEWS = {
     const [say, ...b] = NEXT[G.phase]();
     const T = me(), rec = G.cur?.record[G.user], last = G.history.at(-1);
     // an offer naming a pick that is gone (a best-of-several claim, settled when the draft opens) is dead
-    if (G.offers?.length) { const pv = X.picksView(G); G.offers = G.offers.filter((o) => o.picks.every((k) => pv[k.id])); }
-    return `<div class="card next"><div class="nowh">Next step</div><p>${say}</p><div class="row">${b.filter(Boolean).join('')}</div>${G.news && ['season', 'playoffs'].includes(G.phase) ? `<ul class="news">${G.news.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}</div>
+    // and so is one a later move has put outside the rules
+    if (G.offers?.length) { const lv = X.rulesView(G); G.offers = G.offers.filter((o) => o.picks.every((k) => lv.picks[k.id]) && X.fit(lv, asOf(o)).ok); }
+    return `${G.faSay && G.phase === 'preseason' ? `<div class="card"><p>${esc(G.faSay)}</p></div>` : ''}<div class="card next"><div class="nowh">Next step</div><p>${say}</p><div class="row">${b.filter(Boolean).join('')}</div>${G.news && ['season', 'playoffs'].includes(G.phase) ? `<ul class="news">${G.news.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}</div>
 ${G.offers?.length ? `<h2 class="oh">${G.offers.length === 1 ? 'A trade offer' : `${G.offers.length} trade offers`}</h2>${((lv) => G.offers.map((t, i) => offerCard(t, i, lv)).join(''))(X.rulesView(G))}` : ''}
 ${G.phase === 'season' ? standings() + cupCard(G.cur.cup) : G.phase === 'playoffs' ? VIEWS.playoffs() : ''}
 ${['offseason', 'draft'].includes(G.phase) && last?.season === G.season ? `<div class="card"><h3>The ${SEASON(last.season)} season</h3><p><b>${esc(NAME(last.champion))}</b> are champions${finals(last) ? `, over the ${esc(NAME(finals(last).lo))}` : ''}. ${last.awards ? `MVP: ${who(last.awards.mvp[0][0])}.` : ''}</p>${awardsCard(last).replace(/<h3>.*?<\/h3>/, '')}</div>` : ''}
@@ -1024,7 +1039,7 @@ ${all.length > n ? btn('mvmore', `Show more (${all.length - n} left)`, '', 'ghos
   menu: () => `<div class="card"><h3>This game</h3><p>${esc(NAME(G.user))}, ${G.reveal ? 'the truth, the other clubs scouting' : G.hidden ? 'hidden talent' : `projections as the truth, the other clubs knowing it ${G.clubs === 'exact' ? 'exactly' : 'with their leanings'}`}, started ${SEASON(G.history[0]?.season ?? G.season)}. Saved in this browser after every step.</p>
 <div class="row">${btn('export', 'Export the save')}${btn('import', 'Import a save', '', 'ghost')}${btn('newgame', 'New game', '', 'warn')}</div>
 <p class="note">Lineup fit: ${G.fit === false ? 'off. A club is the sum of its players\' ratings, as on the rest of the site.' : 'on. Beyond the ratings, a club gains from its top usage man on the floor and its best shot-blocker, and loses when players alike on the defensive glass share the floor, at the sizes the site\'s <a href="insight-does-fit-exist.html">fit study</a> found (about a fifth of the spread clubs get from talent).'}</p>${btn('fit', G.fit === false ? 'Turn lineup fit on' : 'Turn lineup fit off')}
-<p class="note">Injury help: ${G.staffSigns === false ? 'off. Your club plays short when injuries pile up.' : 'on. When fewer than 13 of your men on standard deals are healthy, your staff signs the best free agent to a 10-day contract (past 15 under the hardship exception once four are out).'}</p>${btn('staff', G.staffSigns === false ? 'Let the staff sign injury help' : 'Stop the staff signing injury help', '', 'ghost')}</div>`,
+<p class="note">Injury help: ${G.staffSigns === false ? 'off. Your club plays short when injuries pile up, though your staff still signs a 14th man when you carry fewer: the league requires it.' : 'on. When fewer than 13 of your men on standard deals are healthy, your staff signs the best free agent to a 10-day contract (past 15 under the hardship exception once four are out).'}</p>${btn('staff', G.staffSigns === false ? 'Let the staff sign injury help' : 'Stop the staff signing injury help', '', 'ghost')}</div>`,
 };
 // The front offices: who runs each club, his background, and his three fitted leanings
 const BG = { former_player: 'Former player', cap_specialist: 'Cap specialist', former_agent: 'Former agent', former_scout: 'Former scout', analytics: 'Analytics' };

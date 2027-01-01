@@ -10,10 +10,11 @@ import { projWins } from './league.js';
 const N = 200, ORD = ['', 'best', '2nd best', '3rd best', '4th best'];
 const rg = ([a, b]) => (a === b ? `no. ${a}` : `${a}-${b}`);
 
-// the drafts whose picks can change hands: from the next one not yet held, to seven out
+// the drafts whose picks can change hands: the next seven not yet held
+export const lastYear = (s, lastDraft) => Math.max(s + 1, (lastDraft || 0) + 1) + 6;
 export function years(G) {
-  const y0 = Math.max(G.season + 1, (G.lastDraft || 0) + 1), out = [];
-  for (let y = y0; y <= G.season + 8; y++) out.push(y);
+  const last = lastYear(G.season, G.lastDraft), out = [];
+  for (let y = last - 6; y <= last; y++) out.push(y);
   return out;
 }
 const opsOf = (G, y, r) => G.swaps?.[`${y}|${r}`]?.ops || [];
@@ -122,16 +123,18 @@ export function after(G, tr) {
   return { picks, swaps };
 }
 
-// Sure of a first in draft y: holding one no protection or cascade can take away (a swap always
-// hands back a first, so it does not count against one).
+// Sure of a first in draft y, whoever's it is: one is left however the draft falls. A protection or a
+// claim on the very pick can take it; a swap always hands back a first. Of picks in a pool (best or
+// worst of several), each other club's claim takes one at most, so holding more of them than there are
+// claims leaves one. A claim of its own on a pool is a first too, if no protection can void it.
 export function sureFirst(G, picks, swaps, ab, y) {
-  const ops = swaps[`${y}|1`]?.ops || [];
-  return Object.keys(G.teams).some((o) => {
-    const e = picks[`${o}|${y}|1`];
-    if ((e?.h || o) !== ab || (e?.p && (e.k || o) !== ab)) return false;
-    if (e?.t === 'gone' && !e.h) return false;
-    return !ops.some((op) => (op.k === 'give' && op.pick === o && op.to !== ab) || (op.k === 'nth' && op.of.includes(o) && op.by !== ab));
-  });
+  const ops = swaps[`${y}|1`]?.ops || [], pools = ops.filter((op) => op.k === 'nth');
+  const holds = (c, o) => { const e = picks[`${o}|${y}|1`];
+    return (e?.h || o) === c && !(e?.p && (e.k || o) !== c) && !(e?.t === 'gone' && !e.h) && !ops.some((op) => op.k === 'give' && op.pick === o && op.to !== c); };
+  const mine = Object.keys(G.teams).filter((o) => holds(ab, o)), pooled = mine.filter((o) => pools.some((op) => op.of.includes(o)));
+  return mine.length > pooled.length || pooled.length > pools.filter((op) => op.by !== ab && op.of.some((o) => pooled.includes(o))).length
+    || pools.some((op) => { const sure = op.of.filter((o) => !op.ex?.[o] && holds(op.frm || picks[`${o}|${y}|1`]?.h || o, o));
+      return op.by === ab && !op.pr && !op.when && sure.length >= Math.max(Math.abs(op.n), pools.filter((q) => q.of.some((o) => op.of.includes(o))).length); });
 }
 
 // ---- rollovers ---------------------------------------------------------------------------------

@@ -270,7 +270,8 @@ export function release(G, ab, id, date, stretch) {
   if (stretch && max(dead) > F.stretchCap) throw new Error(`Stretched money may not pass 15% of the cap in a season ($${(F.stretchCap / 1e6).toFixed(1)}M).`);
   T.dead = dead;
   T.roster = T.roster.filter((x) => x !== id);
-  p.waived = { s: G.season, sal: C.yearOf(p.contract, G.season)?.sal || 0, team: ab };
+  p.waived = { s: G.season, sal: C.yearOf(p.contract, G.season)?.sal || 0, team: ab, date };
+  p.sent = C.barred(p.contract);
   p.contract = null; p.tm = null; G.fa.push(id);
   G.log.push({ date, type: 'waive', team: ab, pid: id });
 }
@@ -348,11 +349,12 @@ export function shorthanded(G, r) {
     for (const id of T.roster.slice()) if (P[id].contract?.tenDay && g >= P[id].contract.tenDay) {
       T.roster = T.roster.filter((x) => x !== id); P[id].contract = null; P[id].tm = null; G.fa.push(id);
     }
-    if (ab === G.user && !G.autoUser && G.staffSigns === false) continue;
+    const noHelp = ab === G.user && !G.autoUser && G.staffSigns === false;
     const std = () => T.roster.filter((id) => !P[id].contract?.twoWay), out = std().filter((id) => [0, 1, 2].every((k) => st.hurt[id]?.[g + k])).length;   // out the next three games, as the hardship exception counts them
     // a 10-day from Jan 5, or before it under the hardship exception, and two per man with a club
     const tens = (id) => (P[id].tens?.s === s ? P[id].tens[ab] || 0 : 0), canTen = (id) => (date >= `${s + 1}-01-05` || out >= 4) && tens(id) < 2;
-    while (std().length - out < 13 && std().length < 15 + (out >= 4)) {
+    // and 14 on the roster whatever the staff is told (By-Laws §6.03; the two weeks' grace is not modelled)
+    while (std().length < 14 || (!noHelp && std().length - out < 13 && std().length < 15 + (out >= 4))) {
       const young = G.fa.filter((x) => P[x].yos < 3), id = (young.length ? young : G.fa).slice().sort((a, b) => v3(G, P[b]) - v3(G, P[a]))
         .find((x) => canTen(x) || std().length < 15); if (!id) break;
       const p = P[id];
@@ -436,8 +438,8 @@ const lg = (G) => ({ teams: G.teams, players: G.players, const: G.K, fit: G.fit 
 // trade windows in the season: Dec 15, when summer signings become tradable (56 of 173 days in),
 // and the deadline (114 of 173)
 export const WINDOWS = [{ frac: 56 / 173, date: 'dec15' }, { frac: 114 / 173, date: 'deadline' }];
-// each club at full strength for the postseason
-const postNets = (G) => Object.fromEntries(Object.keys(G.teams).map((ab) => { const ps = G.teams[ab].roster.map((id) => G.players[id]).filter((p) => !p.contract?.twoWay), m = S.minutes(ps);
+// each club at full strength for the postseason, without two-way men or men waived after March 1 (By-Laws §6.05)
+const postNets = (G) => Object.fromEntries(Object.keys(G.teams).map((ab) => { const ps = G.teams[ab].roster.map((id) => G.players[id]).filter((p) => !p.contract?.twoWay && !(p.waived?.date > C.seasonDates(G.season).mar1)), m = S.minutes(ps);
   return [ab, S.net(ps) + ST.scheme(G, ab) + S.fitBonus(G.fit !== false ? G.K.fit : null, ps, (p) => m[ps.indexOf(p)] / 48, fscale(G))]; }));
 // a game saved before sign() gave a man his form: give it now, and the playoffs' strengths with it
 export function mend(G) {
@@ -910,6 +912,7 @@ function retire(G, r) {
 // user's club (null: computer GMs run every club). user: { resign(p, ask) } for faStart and
 // { offers: [{ pid, ab, how, sal, years }], match: { pid: bool } } for faDay -- an offer sheet to the
 // user's restricted free agent waits a day for the user's answer.
+export const FA_DAYS = 30;                                     // the market's last day
 const faDate = (s, d) => new Date(Date.UTC(s, 6, 6 + d)).toISOString().slice(0, 10);   // day 0 = July 6
 export function faStart(G, r, user = {}, human = G.user) {
   const s = G.season, F = fig(G, s), P = G.players, K = G.K;
@@ -971,8 +974,8 @@ export function faDay(G, r, user = {}, human = G.user) {
   }
   for (const o of user.offers || []) if (G.fa.includes(o.pid)) (offers[o.pid] ||= []).push(o);
   // a rival's offer that the user was told of yesterday still stands, if the rules still allow it
-  st.calls ??= {}; st.resp = {};
-  for (const [pid, o] of Object.entries(st.calls))
+  const calls = st.calls ?? {}; st.calls = {}; st.resp = {};
+  for (const [pid, o] of Object.entries(calls))
     if (G.fa.includes(pid) && legal(pid, o)) (offers[pid] ||= []).push(o);
   // a free agent weighs an offer by its money and the club: each point of its strength worth a share
   // of the cap a season to him, more the better he is (K.faWin, _gm_fa_choice.py: what real free agents
@@ -991,8 +994,7 @@ export function faDay(G, r, user = {}, human = G.user) {
     // for the user to beat it (once), then signs with the best
     if (mineShort) st.resp[pid] = { status: 'short', need: Math.ceil((need + winPrice(G, p, F, netOf(human))) / 1e5) * 1e5 };
     if (!top) continue;
-    if (mine && top.ab !== human && !mineShort && !st.calls[pid]) { st.calls[pid] = top; st.resp[pid] = { status: 'outbid', top }; continue; }
-    delete st.calls[pid];
+    if (mine && top.ab !== human && !mineShort && !calls[pid] && day <= FA_DAYS) { st.calls[pid] = top; st.resp[pid] = { status: 'outbid', top }; continue; }
     if (mine) st.resp[pid] = { status: top.ab === human ? 'signed' : 'lost', top };
     const club = p.qo && rfaClub(pid);
     if (club && club !== top.ab) {                                     // an offer sheet: does the club match?
@@ -1002,13 +1004,14 @@ export function faDay(G, r, user = {}, human = G.user) {
     sign(G, top.ab, p, top.how, top.sal, top.years, G.date, 0.05);
   }
   const quiet = !Object.keys(offers).length && day > 5;
-  return (quiet || day >= 30) && !Object.keys(st.sheets).length;
+  // the market waits for the user's answers: a day more for a sheet to match or a rival's offer to beat
+  return (quiet || day >= FA_DAYS) && !Object.keys(st.sheets).length && !Object.keys(st.calls).length;
 }
 export function faEnd(G, r, human = G.user) {
   const s = G.season, P = G.players;
   // restricted free agents nobody signed take their qualifying offer
   for (const [ab, T] of Object.entries(G.teams)) for (const pid of T.rfa || []) {
-    if (G.fa.includes(pid) && underHardCap(G, ab, P[pid].qo)) sign(G, ab, P[pid], 'rfaQO', P[pid].qo, 1, faDate(s, 30), 0);
+    if (G.fa.includes(pid) && underHardCap(G, ab, P[pid].qo)) sign(G, ab, P[pid], 'rfaQO', P[pid].qo, 1, faDate(s, FA_DAYS), 0);
   }
   fillRosters(G, Object.keys(G.teams).filter((ab) => ab !== human));
   extensions(G, r, `${s}-09-30`, human);
@@ -1081,7 +1084,7 @@ export function sign(G, ab, p, how, sal, years, date, raise) {
   if (how === 'dpe') T.tpes.splice(T.tpes.findIndex((x) => x.dpe && x.expires >= date), 1);
   for (const X of Object.values(G.teams)) { X.holds = X.holds.filter((h) => h.pid !== p.id); X.rfa = (X.rfa || []).filter((x) => x !== p.id); }   // his old club's too
   G.fa = G.fa.filter((x) => x !== p.id);
-  p.tm = ab; delete p.qo; delete p.freeFrom;
+  p.tm = ab; delete p.qo; delete p.freeFrom; delete p.sent;
   if (p.bird?.team !== ab) p.bird = { team: ab, n: 0 };
   T.roster.push(p.id);
   G.log.push({ date, type: 'sign', team: ab, pid: p.id, how, sal, years });

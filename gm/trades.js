@@ -366,7 +366,9 @@ export function execute(G, trade, res) {
     (G.teams[m.to][k] ||= []).push(m.pid);
     if (p.contract) p.tm = m.to;
     if (p.bird) p.bird.team = m.to;                            // Bird rights travel with a trade
-    if (p.contract) p.contract.acquired = trade.date;
+    // for the rules on trading him again (cba.js): when his new club got him, unless it had the cap room, and who has sent him away
+    if (p.contract) { if (res.room?.[m.to]) delete p.contract.acquired; else p.contract.acquired = trade.date;
+      (p.contract.sent ||= []).push({ ab: m.from, k: C.tradeSeason(trade.date), date: trade.date }); }
   }
   Object.assign(G, P.after(G, trade));
   // an exception a man was absorbed into shrinks by his salary
