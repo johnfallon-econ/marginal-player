@@ -111,9 +111,10 @@ export function deadline(G) {
 // the season's review, once its books close (after endSeason): the books, and whether he keeps the job
 export function review(G, h, r) {
   const s = h.season, T = G.teams[G.user], [w] = h.record[G.user];
-  const games = Object.entries(Object.assign({}, ...h.rounds)).filter(([k]) => k.split('-').includes(G.user)).map(([, v]) => v.games.split('-').map(Number).reduce((a, b) => a + b));
+  // his home games in each series, 2-2-1-1-1 from the higher seed's floor (the key's first club)
+  const home = Object.entries(Object.assign({}, ...h.rounds)).filter(([k]) => k.split('-').includes(G.user)).map(([k, v]) => { const n = v.games.split('-').map(Number).reduce((a, b) => a + b); return k.startsWith(`${G.user}-`) ? Math.ceil(n / 2) : Math.floor(n / 2); });
   const won = Object.values(Object.assign({}, ...h.rounds)).filter((v) => v.winner === G.user).length;
-  const b = books(G, s, (C.teamSalary(T, G, s) + (T.short?.[s] || 0)) / 1e6, (T.tax?.[s] || 0) / 1e6, games.reduce((a, n) => a + Math.round(n / 2), 0));
+  const b = books(G, s, (C.teamSalary(T, G, s) + (T.short?.[s] || 0)) / 1e6, (T.tax?.[s] || 0) / 1e6, home.reduce((a, n) => a + n, 0));
   G.owner.books.push({ ...b, w, won });
   const x = T.gm.rec.at(-1);                       // the season as the exit model reads it (gm.js)
   G.deal ||= { sal: terms(G, r, s, G.user).sal, from: s, to: s + 4 };                     // a save from before contracts

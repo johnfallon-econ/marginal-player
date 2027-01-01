@@ -145,7 +145,7 @@ export function pBack(G, x, out) {
 export function summer(G, r) {
   G.openSeats = [];
   for (const [ab, T] of Object.entries(G.teams)) {
-    if (ab === G.user || r() >= pExit(G, T.gm)) continue;
+    if ((ab === G.user && !G.fired) || r() >= pExit(G, T.gm)) continue;
     G.gmPool.push({ ...T.gm, ...spellOf(T.gm), out: 0, from: ab });
     G.log.push({ type: 'gm', date: G.date, team: ab, out: T.gm.n });
     G.openSeats.push(ab);

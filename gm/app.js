@@ -220,10 +220,10 @@ const ACT = {
   }),
   faday: () => step('Free agency', faDay),
   farest: () => step('Free agency', async () => { while (G.phase === 'freeagency' && !Object.keys(G.fa_.sheets).length) await faDay(); }),
-  match: (a) => { const [pid, v] = a.split('|'); G.matchAns[pid] = v === '1'; render(); },
+  match: (a) => { const [pid, v] = a.split('|'), no = v === '1' && O.veto(G, G.fa_.sheets[pid].sal); if (no) return alert(no); G.matchAns[pid] = v === '1'; render(); },
   offer: () => {
-    const p = P(ui.pid), how = $('#how').value, o = { pid: p.id, ab: G.user, how, sal: how === 'min' ? C.minSalary(p.yos, F().cap) : how === 'twoWay' ? C.twoWaySalary(F().cap) : Math.round(+$('#sal').value * 1e6), years: ['min', 'twoWay', 'bae', 'tpmle'].includes(how) ? Math.min(+$('#yrs').value, 2) : +$('#yrs').value };
-    const v = C.validateSigning(G, { team: G.user, pid: p.id, how: o.how, date: G.date, years: L.years5(o.sal, o.years, 0.05), prior: (p.prior || 0) * 1e6 });
+    const p = P(ui.pid), how = $('#how').value, o = { pid: p.id, ab: G.user, how, sal: how === 'min' ? minNow(p) : how === 'twoWay' ? C.twoWaySalary(F().cap) : Math.round(+$('#sal').value * 1e6), years: ['min', 'twoWay', 'bae', 'tpmle'].includes(how) ? Math.min(+$('#yrs').value, 2) : +$('#yrs').value };
+    const v = C.validateSigning(G, { team: G.user, pid: p.id, how: o.how, date: G.date, years: L.years5(o.sal, o.years, raiseOf(how)), prior: (p.prior || 0) * 1e6 });
     if (!v.ok) { ui.err = v.errors.join('; '); return render(); }
     const no = O.veto(G, o.sal); if (no) { ui.err = no; return render(); }
     if (G.phase !== 'freeagency') {
@@ -264,6 +264,7 @@ const ACT = {
   tk: (k) => { const [side, id] = k.split('#'); ui[side][id] = !ui[side][id]; ui.verdict = null; render(); },
   take: (i) => { const j = X.judge(G, G.offers[+i].trade ?? G.offers[+i]);
     if (!j.ok) { alert(`No longer allowed: ${j.errors.join('; ')}`); G.offers.splice(+i, 1); return render(); }
+    const no = O.veto(G, payUp(j.trade)); if (no) return alert(no);
     if (hcText(j.res) && !confirm(hcText(j.res))) return;
     step('Trade', () => { X.complete(G, j); if (G.phase === 'season') L.assignRoles(G);
       // the other offers stand unless they share a player or a pick with this one
@@ -278,7 +279,7 @@ const ACT = {
   tclear: () => { ui = { partner: ui.partner, give: {}, get: {} }; render(); },
   propose: () => { ui.verdict = judgeTrade(tradeOf()); render(); },
   accept: () => step('Trade', () => { const t = tradeOf(); if (!judgeTrade(t).accept) throw new Error('The deal fell through.');
-    const yr = O.season(G), sal = (pid) => C.yearOf(P(pid).contract, yr)?.sal || 0, no = O.veto(G, t.moves.reduce((a, m) => a + (m.to === G.user ? sal(m.pid) : -sal(m.pid)), 0)); if (no) throw new Error(no); X.complete(G, judgeTrade(t, G)); if (G.phase === 'season') L.assignRoles(G); ui = { partner: ui.partner, give: {}, get: {}, done: true }; }),
+    const no = O.veto(G, payUp(t)); if (no) throw new Error(no); X.complete(G, judgeTrade(t, G)); if (G.phase === 'season') L.assignRoles(G); ui = { partner: ui.partner, give: {}, get: {}, done: true }; }),
   export: () => { G.rngState = r.state(); const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(G)], { type: 'application/json' }));
     a.download = `gm-${G.user}-${SEASON(G.season)}.json`; a.click(); },
@@ -316,12 +317,18 @@ function defaults() {
   return c;
 }
 const resignDefaults = () => Object.fromEntries(me().holds.map((h) => P(h.pid)).filter((p) => G.fa.includes(p.id)).map((p) => [`re|${p.id}`, L.teamValue(G, G.user, p) >= L.resignTerms(G, G.user, p).sal]));
+// what a trade adds to the user's payroll this season, a sign-and-trade at the terms he would sign
+const payUp = (t) => { const yr = O.season(G), sal = (m) => C.yearOf(P(m.pid).contract, yr)?.sal ?? (t.sat?.some(([, id]) => id === m.pid) ? L.satTerms(G, m.from, P(m.pid)).sal : 0);
+  return t.moves.reduce((a, m) => a + (m.to === G.user ? sal(m) : m.from === G.user ? -sal(m) : 0), 0); };
+// his minimum today (prorated in season), and the raise a deal of each type may carry
+const minNow = (p) => Math.ceil(C.minSalary(p.yos, F().cap) * C.seasonLeft(G.date)), raiseOf = (how) => (how === 'twoWay' ? 0 : 0.05);
 // what a free agent takes today: his ask, falling 2.5% a day through the summer
 const need = (p) => Math.ceil(L.askOf(G, p, F()).sal * (1 - 0.025 * G.fa_.day) / 1e4) * 1e4;
 function reoffer(pid, salOf) {
   const o = G.myOffers.find((x) => x.pid === pid), sal = salOf(o), p = P(pid);
   const v = C.validateSigning(G, { team: G.user, pid, how: o.how, date: G.date, years: L.years5(sal, o.years, 0.05), prior: (p.prior || 0) * 1e6 });
   if (!v.ok) { ui.err = `${$M(sal)} is more than ${o.how} allows: ${v.errors.join('; ')}.`; return render(); }
+  const no = O.veto(G, sal); if (no) { ui.err = no; return render(); }
   o.sal = sal; ui.err = null; save(); render();
 }
 async function faDay() {
@@ -988,15 +995,15 @@ ${btn('market', 'Open the market')}</div>`;
     const lvl = (p) => me().holds.some((h) => h.pid === p.id) && C.birdLevel(p, G.user);
     const hows = (p) => [...(lvl(p) ? [{ full: 'bird', early: 'earlyBird' }[lvl(p)] || 'nonBird'] : []), 'room', 'ntmle', 'tpmle', 'roomMle', 'bae', 'min', ...(p.yos < 4 ? ['twoWay'] : []), ...(me().tpes.some((x) => x.dpe && x.expires >= G.date) ? ['dpe'] : [])];
     const valid = (p, how) => C.validateSigning(G, { team: G.user, pid: p.id, how, date: G.date, prior: (p.prior || 0) * 1e6,
-      years: L.years5(how === 'min' ? C.minSalary(p.yos, f.cap) : ask(p).sal, how === 'min' ? 1 : Math.min(ask(p).years, 2), 0.05) }).ok;
+      years: L.years5(how === 'min' ? minNow(p) : ask(p).sal, how === 'min' ? 1 : Math.min(ask(p).years, 2), 0.05) }).ok;
     // the most each type can pay him in year one; the form opens on the first type that can sign him at his ask, at that
     // ask or, when the type cannot reach it, at its limit (to the $10K below)
     const lim = (p, how) => C.signLimit(G, { team: G.user, pid: p.id, how, date: G.date, prior: (p.prior || 0) * 1e6 });
     const form = (p) => { const h0 = ui.how || hows(p).find((h) => valid(p, h)) || 'min', l = lim(p, h0), a = Math.ceil(ask(p).sal / 1e4) * 1e4;
       // the default offer checked as it stands, so what bars this type shows before an offer is made
-      const sal = h0 === 'min' ? C.minSalary(p.yos, f.cap) : h0 === 'twoWay' ? C.twoWaySalary(f.cap) : Math.min(a, Math.floor(l / 1e4) * 1e4);
+      const sal = h0 === 'min' ? minNow(p) : h0 === 'twoWay' ? C.twoWaySalary(f.cap) : Math.min(a, Math.floor(l / 1e4) * 1e4);
       const yrs = ['min', 'twoWay', 'bae', 'tpmle'].includes(h0) ? Math.min(ask(p).years, 2) : ask(p).years;
-      const v = C.validateSigning(G, { team: G.user, pid: p.id, how: h0, date: G.date, years: L.years5(sal, yrs, 0.05), prior: (p.prior || 0) * 1e6 });
+      const v = C.validateSigning(G, { team: G.user, pid: p.id, how: h0, date: G.date, years: L.years5(sal, yrs, raiseOf(h0)), prior: (p.prior || 0) * 1e6 });
       return `<div class="form"><label>Using <select id="how" data-chg="how">${hows(p).map((h) => `<option${h === h0 ? ' selected' : ''}>${h}</option>`).join('')}</select></label>
 <label>Salary ($M) <input id="sal" type="number" step="0.01" value="${(sal / 1e6).toFixed(2)}"> <small>${['min', 'twoWay'].includes(h0) ? `fixed at ${$M(sal)}` : l > 0 ? `up to ${$R(l)}` : 'none left'}</small></label>
 <label>Years <input id="yrs" type="number" min="1" max="5" value="${yrs}"></label>${btn('offer', 'Make the offer')}${lvl(p) ? btn('renounce', 'Renounce his rights', p.id, 'warn') : ''}${ui.err || !v.ok ? `<p class="bad">${esc(ui.err || v.errors.join('; '))}</p>` : ''}</div>`; };

@@ -144,7 +144,7 @@ export const yearOf = (c, s) => c?.years.find((y) => y.s === s);
 export function charge(p, s, cap) {
   const y = yearOf(p.contract, s);
   if (!y || p.contract.twoWay) return 0;
-  return p.contract.oneYearMin ? Math.min(y.sal, vetMinCharge(p.yos, cap)) : y.sal;
+  return p.contract.oneYearMin ? Math.min(y.sal, vetMinCharge(p.yos, cap) * (p.contract.signed ? seasonLeft(p.contract.signed) : 1)) : y.sal;
 }
 
 // Salary that counts as OUTGOING in a trade on `date` (Art. VII §6(j)(5)-(6)).
@@ -247,6 +247,8 @@ export function validateTrade(league, tr) {
       // a man under contract is on the roster; one unsigned, his draft rights held abroad or since the draft
       if (!(P[m.pid].contract ? T.roster : T.rights ?? []).includes(m.pid)) errors.push(`${ab} does not hold ${P[m.pid].nm}`);
       const t = tradableFrom(P[m.pid]);
+      const c = P[m.pid].contract, nx = c && yearOf(c, s + 1);
+      if (tr.date > d.deadline && c && (!nx || nx.opt)) errors.push(`${P[m.pid].nm}'s deal is or could be up: it cannot be traded after the deadline`);   // §8(c)
       // before signing, draft rights trade freely
       if (t && tr.date < t && tr.date >= P[m.pid].contract.signed) errors.push(`${P[m.pid].nm} cannot be traded until ${t}`);
     }
@@ -321,7 +323,7 @@ export function validateTrade(league, tr) {
     if (tw > 3) errors.push(`${ab} would carry ${tw} two-way players (3 max)`);
     // a standard TPE: one player out, less back (§6(j)(1)(i)); never for a two-way
     if (nOut === 1 && inSal < outSal && capPost > f.cap)
-      newTpes[ab] = [{ amt: outSal + 250_000 - inSal, season: s, expires: addMonths(tr.date, 12), from: out[0].pid }];
+      newTpes[ab] = [{ amt: outSal + (post > f.apron1 ? 0 : 250_000) - inSal, season: s, expires: addMonths(tr.date, 12), from: out[0].pid }];
   }
   // cash: per-season limits each way; sending hard-caps at the second apron (row I)
   for (const c of tr.cash || []) {
@@ -472,10 +474,11 @@ export function validateSigning(league, o) {
     if (y1 < Math.floor(minSalary(p.yos, f.cap) * (o.how === 'tenDay' ? 0 : seasonLeft(o.date)))) errors.push('below his minimum salary');
     if (y1 > maxSalary(p.yos, f, o.prior || 0, o.supermax)) errors.push('above his maximum salary');
   }
-  const after = teamSalary(T, league, s) + (o.how === 'twoWay' ? 0 : (o.years.length === 1 && o.how === 'min' ? vetMinCharge(p.yos, f.cap) : y1));
+  const after = teamSalary(T, league, s) + (o.how === 'twoWay' ? 0 : (o.years.length === 1 && o.how === 'min' ? vetMinCharge(p.yos, f.cap) * seasonLeft(o.date) : y1));
   const capAfter = teamSalary(T, league, s, { holds: true, offseason: o.date < d.opening }) + y1;
   const E = T.exc, amt = (k) => prorate(E[k], o.date);
   const hc = (lvl) => { if (after > f[lvl]) errors.push(`this signing would take payroll to $${(after / 1e6).toFixed(2)}M, above the ${lvl === 'apron1' ? 'first' : 'second'} apron ($${(f[lvl] / 1e6).toFixed(2)}M)`); hardCap = hardCap === 'apron1' ? hardCap : lvl; };
+  if (['ntmle', 'tpmle', 'bae'].includes(o.how) && E.roomMle < f.roomMle) errors.push('the other exceptions are gone once the room MLE is used');   // §6(g)
   switch (o.how) {
     case 'room': if (capAfter > f.cap) errors.push(`needs $${((capAfter - f.cap) / 1e6).toFixed(2)}M more cap room`); uses.room = true; break;
     case 'bird': if (birdLevel(p, o.team) !== 'full') errors.push('he does not have full Bird rights with this team'); break;
@@ -521,11 +524,12 @@ export function validateSigning(league, o) {
 // ---- waivers, stretch, set-off ---------------------------------------------------------
 // Dead money from waiving `p` on `date`: guaranteed salary still owed, by season. Stretch
 // spreads the future (and, July 1-Aug 31, the coming season too) over 2n+1 seasons, within
-// 15% of the cap in total (Art. VII §7(d)(6)).
-export function waive(p, date, stretch = false) {
+// 15% of the cap in total (Art. VII §7(d)(6); league.js release). With the cap, what he counted for, as on the
+// roster: nothing for a two-way man, the two-year minimum for a veteran on a one-year minimum.
+export function waive(p, date, stretch = false, cap = null) {
   const s = seasonOf(date), d = seasonDates(s), c = p.contract;
   const jan10 = date >= d.jan10;
-  const owed = c.years.filter((y) => y.s >= s).map((y) => ({ s: y.s, amt: y.s === s && jan10 ? y.sal : y.gtd }))
+  const owed = c.years.filter((y) => y.s >= s).map((y) => ({ s: y.s, amt: Math.min(y.s === s && jan10 ? y.sal : y.gtd, cap ? charge(p, y.s, cap) : Infinity) }))
     .filter((x) => x.amt > 0);
   if (!stretch) return owed;
   const summer = date.slice(5) <= '08-31' && date.slice(5) >= '07-01';

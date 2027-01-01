@@ -32,7 +32,8 @@ export function assets(G) {
       if ((e?.t === 'gone' && !e.h) || used.has(id)) continue;
       const terms = [];
       if (e?.frozen) terms.push(e.end ? 'frozen by the second apron for good: it goes last in the first round' : 'frozen by the second apron');
-      if (e?.p) terms.push(`${e.p[0] === 1 + 30 * (r - 1) ? `top-${e.p[1] - 30 * (r - 1)}` : rg(e.p)} protected${e.k && e.k !== o ? ` (to ${e.k})` : ''}`);
+      if (e?.p) terms.push(`${e.p[0] === 1 + 30 * (r - 1) ? `top-${e.p[1] - 30 * (r - 1)}` : rg(e.p)} protected${e.k && e.k !== o ? ` (to ${e.k})` : ''}${next(e, y) ? `, else its ${next(e, y)[0]} pick${next(e, y)[1] ? ` (${rg(next(e, y).slice(1))} protected)` : ''}` : e.f === 'convey_other' && e.fb ? `, else ${e.fb[0] || o}'s ${e.fb[1]} ${e.fb[2] === 1 ? '1st' : '2nd'}` : ''}`);
+      for (const [k, x] of before(G, id)) terms.push(`goes to ${x.h} if ${k.slice(0, 3)}'s ${k.split('|')[1]} pick is protected`);
       for (const op of ops) {
         if (op.k === 'swap' && op.take.includes(o)) terms.push(`${op.by ?? op.give.map((g) => G.picks[`${g}|${y}|${r}`]?.h || g)[0]} may swap for it${op.ex?.[o] ? ` (unless ${rg(op.ex[o])})` : ''}`);
         if (op.k === 'swap' && op.give[0] === o && !op.by) terms.push(`its holder may swap it for ${op.take.join('/')}'s`);
@@ -133,11 +134,26 @@ export function sureFirst(G, picks, swaps, ab, y) {
   });
 }
 
+// ---- rollovers ---------------------------------------------------------------------------------
+// A protected pick kept home can be owed again (draft.js resolvePicks): its pick of the next year under
+// its schedule, or after the last of them a fallback. lands: the pick a claim under entry e ends up
+// bringing in a draw, or null; before: the earlier claims that may end on pick id.
+const next = (e, y) => e.sch?.find((x) => x[0] > y);
+function lands(dr, o, y, r, e) {
+  const s = slotIn(dr, y, r, o);
+  if (!e.p || !(s >= e.p[0] && s <= e.p[1])) return `${o}|${y}|${r}`;
+  const n = next(e, y);
+  if (n) return lands(dr, o, n[0], r, { ...e, p: n[1] ? n.slice(1) : null });
+  return e.f === 'convey_other' && e.fb ? `${e.fb[0] || o}|${e.fb[1]}|${e.fb[2]}` : null;
+}
+const before = (G, id) => { const [o, y, r] = id.split('|'); return Object.entries(G.picks).filter(([k, e]) => { const [ko, ky, kr] = k.split('|');
+  return e.h && e.p && k !== id && ((ko === o && kr === r && +ky < +y && e.sch?.some((x) => x[0] === +y)) || (e.f === 'convey_other' && e.fb && `${e.fb[0] || ko}|${e.fb[1]}|${e.fb[2]}` === id)); }); };
+
 // ---- worth -----------------------------------------------------------------------------------
 // An asset's worth to club ab (its holder unless given), in the board's surplus ($M at
 // K.slotCap): the slot it brings over the simulated drafts. A plain pick brings its own slot
-// (nothing when its protection keeps it home); one in a swap or cascade brings what ab ends that
-// round with holding it, against the same draws with it in no one's hands -- so a swap right is
+// (when its protection keeps it home, the later pick it rolls to; nothing when an earlier claim takes it); one in a swap or cascade brings what ab ends that
+// round with holding it, against the same draws with it in no one's hands (rollovers left out) -- so a swap right is
 // worth something only to a club holding the pick it is written on. prot: a protection the sender
 // would add.
 const VAL = new WeakMap();
@@ -171,8 +187,11 @@ export function worth(G, a, prot = null, ab = a.holder) {
   if (k in c) return c[k];
   let v = 0;
   if (plain) {
-    const p = prot || a.prot;
-    for (const dr of R) { const s = slotIn(dr, a.year, a.round, a.origin); if (s && !(p && s >= p[0] && s <= p[1])) v += Math.max(sv[s - 1], 0) / R.length; }
+    const e = prot ? { p: prot } : G.picks[a.id] ?? {}, prior = before(G, a.id).map(([k, x]) => [...k.split('|'), x]);
+    for (const dr of R) {
+      const id = prior.some(([o, y, rd, x]) => lands(dr, o, +y, +rd, x) === a.id) ? null : lands(dr, a.origin, a.year, a.round, e), [o, y, rd] = id?.split('|') ?? [], s = id && slotIn(dr, +y, +rd, o);
+      if (s) v += Math.max(sv[s - 1], 0) / R.length;
+    }
   } else {
     // the round with the asset in ab's hands, and in no one's
     const ent = Object.keys(G.teams).map((o) => [o, G.picks[`${o}|${a.year}|${a.round}`]]), mine = claimTo(ops, a, ab), none = claimTo(ops, a, '-');

@@ -167,7 +167,7 @@ const hashNoise = V.hashNoise;
 // A player's ask this summer, with his max-or-not draw fixed for the summer (hashed, so asking twice
 // gives the same answer)
 // an agent asks in round $10K (the offer form's step), down, though never under his minimum
-export const askOf = (G, p, F, ext = 0) => { const a = M.ask(p, F, G.K, S.Phi(hashNoise(`ask|${p.id}|${G.season}`)), ext);
+export const askOf = (G, p, F, ext = 0, svc = p.yos) => { const a = M.ask(p, F, G.K, S.Phi(hashNoise(`ask|${p.id}|${G.season}`)), ext, svc);
   return { ...a, sal: Math.max(Math.floor(a.sal / 1e4) * 1e4, C.minSalary(p.yos, F.cap)) }; };
 // A club's net for the coming season: each man at his projection, at the minutes the minutes model
 // expects him over the club's nights, each man out as often as his availability says and his minutes
@@ -265,7 +265,10 @@ export function cutdown(G, r, ab, choose) {
 }
 export function release(G, ab, id, date, stretch) {
   const T = G.teams[ab], p = G.players[id];
-  for (const x of C.waive(p, date, stretch)) T.dead.push({ ...x, pid: id });
+  const s = C.seasonOf(date), F = fig(G, s), dead = [...T.dead, ...C.waive(p, date, stretch, F.cap).map((x) => ({ ...x, pid: id }))];
+  const max = (xs) => Math.max(...xs.map((x) => xs.reduce((a, y) => a + (y.stretched && y.s === x.s ? y.amt : 0), 0)));
+  if (stretch && max(dead) > F.stretchCap) throw new Error(`Stretched money may not pass 15% of the cap in a season ($${(F.stretchCap / 1e6).toFixed(1)}M).`);
+  T.dead = dead;
   T.roster = T.roster.filter((x) => x !== id);
   p.waived = { s: G.season, sal: C.yearOf(p.contract, G.season)?.sal || 0, team: ab };
   p.contract = null; p.tm = null; G.fa.push(id);
@@ -377,7 +380,8 @@ export function seasonMarket(G, human = G.autoUser ? null : G.user) {
     const cut = std.length < 15 || date <= C.seasonDates(s).deadline ? null : std.filter((id) => (C.yearOf(P[id].contract, s)?.sal ?? Infinity) <= 0.024 * F.cap && !P[id].contract.tenDay)
       .map((id) => [id, teamValue(G, ab, P[id])]).sort((a, b) => a[1] - b[1])[0];
     if (std.length >= 15 && !cut) continue;
-    if (cut) T.roster = T.roster.filter((x) => x !== cut[0]);    // the signing checked with his spot open
+    const dead = T.dead;
+    if (cut) { T.roster = T.roster.filter((x) => x !== cut[0]); T.dead = [...dead, ...C.waive(P[cut[0]], date, false, F.cap)]; }    // the signing checked with his spot open and his pay on the books
     let best = null;
     for (const id of pool) {
       const p = P[id], sal = Math.ceil(C.minSalary(p.yos, F.cap) * left);
@@ -386,7 +390,7 @@ export function seasonMarket(G, human = G.autoUser ? null : G.user) {
       const gain = left * (teamValue(G, ab, p) - (cut ? cut[1] : 0)) - sal - today(G).tax(ab, [sal]);
       if (gain > 0 && (!best || gain > best.gain)) best = { id, sal, gain };
     }
-    if (cut) T.roster.push(cut[0]);
+    if (cut) { T.roster.push(cut[0]); T.dead = dead; }
     if (!best) continue;
     if (cut) release(G, ab, cut[0], date, false);
     const p = P[best.id]; sign(G, ab, p, 'min', best.sal, 1, date, 0);
@@ -468,7 +472,6 @@ export function postseasonEnd(G) {
   // and his health: games on a roster, fit, minutes a fit night (season.availability reads them each summer)
   for (const [id, [h, t, mm]] of Object.entries(res.hl || {})) if (G.players[id]) G.players[id].health = { ...G.players[id].health, [s]: [h, t, h ? +(mm / h).toFixed(2) : 0] };
   delete G.cur; delete G.po;
-  G.seasonOver = true;                              // trades reopen after the Finals
   G.phase = 'offseason'; G.date = `${s + 1}-06-15`;
   return G.history.at(-1);
 }
@@ -496,8 +499,11 @@ export function endSeason(G, r) {
   }
   // each man's line for the season just played, kept for the page: club, games, minutes, and the
   // rating the season showed (the board's read pulled toward how he played, by his minutes, as a
-  // real season's rating is estimated from that season)
-  for (const [ab, T] of Object.entries(G.teams)) for (const id of T.roster) {
+  // real season's rating is estimated from that season); a man let go before it ended has his with
+  // the last club he was on, and the year of service
+  const gone = Object.keys(G.lastGp || {}).filter((id) => G.lastGp[id] && P[id].contract === null && !P[id].retired);
+  for (const id of gone) P[id].yos += 1;
+  for (const [ab, id] of [...Object.entries(G.teams).flatMap(([t, T]) => T.roster.map((id) => [t, id])), ...gone.map((id) => [G.log.findLast((x) => x.pid === id && ['sign', 'waive'].includes(x.type)).team, id])]) {
     const p = P[id], gp = G.lastGp?.[id] || 0, m = G.lastMins?.[id] || 0;
     const rate = V.seasonRate(p, m, G.K, G.hidden);
     (p.log ||= []).push({ s, tm: ab, tw: p.contract?.twoWay ? 1 : undefined, gp, mpg: gp ? +(m / gp).toFixed(1) : 0, rate: +rate.toFixed(2), lean: +(p.lean ?? 0).toFixed(2), p100: V.boxLine(p, gp && m / gp, G.K, s, gp) ?? undefined });
@@ -520,6 +526,7 @@ export function endSeason(G, r) {
   // the staffs: some hired away, a computer club's seats refilled, the user's market (staff.js)
   ST.benchSummer(G, r, rec, Object.fromEntries(Object.entries(G.teams).map(([ab, T]) => [ab, T.gm.id !== gm0[ab]])));                           // head coaches and trainers changing clubs (staff.js)
   if (G.hidden) { const gone = ST.summer(G, G.history.at(-1), r); G.staffSay = gone.map((h) => `${h.nm} (${ST.KINDS[h.t].label.toLowerCase()}) was hired away.`).join(' '); }
+  G.seasonOver = true;                              // trades reopen once the season's books are closed
 }
 // a second-apron team's first-round pick seven drafts out is frozen (Art. VII §2(f))
 function freezePick(G, ab, s) { const k = `${ab}|${s + 8}|1`; G.picks[k] = { ...(G.picks[k] || { t: 'clear' }), frozen: true }; }
@@ -613,7 +620,7 @@ export const QL = [0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99];
 const FANS = new Map();
 // k: the share of the board's miss left in the read (0: yours, shown the truth, G.reveal; below 1 with a staff, staff.js)
 export function fans(G, p, k = 1, n = 400) {
-  const key = `${G.draft.year}|${p.id}|${k}`;
+  const key = `${G.seed}|${G.draft.year}|${p.id}|${k}`;
   if (FANS.has(key)) return FANS.get(key);
   const K = G.K, sd = G.hidden ? K.trendHidden : K.dev.trend, rho = K.dev.rho, res = G.draft.resid.map((x) => k * x), cap = capAt(G, G.draft.year);
   const r = S.rng([...p.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7));
@@ -818,6 +825,7 @@ export function newLeagueYear(G, r, decide = {}) {
   const s = G.season + 1, f = fig(G, s), P = G.players;
   for (const p of Object.values(P)) p.av = S.availability(G.K, p, s);   // each man's health for the new season, from his seasons so far
   G.caps[s] = G.caps[s] ?? G.caps[G.season] * (1 + Math.min(G.K.capGrowth.max, Math.max(0, G.K.capGrowth.mean + G.K.capGrowth.sd * r.normal())));
+  for (const k in G.f) if (k > s) delete G.f[k];                 // later seasons' figures projected again from the new cap
   G.f[s] = C.figures(s, G.caps[s]);
   const F = G.f[s];
   for (const [ab, T] of Object.entries(G.teams)) {
@@ -866,7 +874,7 @@ export function newLeagueYear(G, r, decide = {}) {
       const p = P[id], want = ab === G.user && decide.second ? decide.second(p) : v(id) > barStd ? 'deal' : v(id) > barTw ? 'twoWay' : null;
       const how = want === 'twoWay' && T.roster.filter((x) => P[x].contract?.twoWay).length >= 3 ? null : want;   // his club's three two-way spots full: abroad
       if (!how) { if (s - p.draft.year >= 3) p.retired = G.season; else p.abroad = s; return !p.retired; }
-      delete p.abroad;
+      delete p.abroad; delete p.idle;
       p.contract = { ...(how === 'deal' ? D.rookieContract(p.draft.pick, s - 1, F.cap) : D.twoWayContract(s - 1, F.cap)), signed: `${s}-07-07` };
       p.tm = ab; p.bird = { team: ab, n: 0 }; T.roster.push(id);
       return false;
@@ -948,10 +956,11 @@ export function faDay(G, r, user = {}, human = G.user) {
   const s = G.season, F = fig(G, s), P = G.players, st = G.fa_, day = st.day++;
   G.date = faDate(s, day);
   const rfaClub = (pid) => Object.entries(G.teams).find(([, T]) => T.rfa?.includes(pid))?.[0];
+  const legal = (pid, o) => C.validateSigning(G, { team: o.ab, pid, how: o.how, date: G.date, years: years5(o.sal, o.years, o.how === 'twoWay' ? 0 : 0.05), prior: (P[pid].prior || 0) * 1e6 }).ok;
   const matchSign = (ab, p, o) => sign(G, ab, p, C.birdLevel(p, ab) === 'full' ? 'bird' : 'earlyBird', o.sal, o.years, G.date, 0.05);
   for (const [pid, o] of Object.entries(st.sheets)) {                  // the user's answers to yesterday's sheets
     const ab = rfaClub(pid);
-    if (user.match?.[pid] && underHardCap(G, ab, o.sal)) matchSign(ab, P[pid], o); else sign(G, o.ab, P[pid], o.how, o.sal, o.years, G.date, 0.05);
+    if (user.match?.[pid] && underHardCap(G, ab, o.sal)) matchSign(ab, P[pid], o); else if (legal(pid, o)) sign(G, o.ab, P[pid], o.how, o.sal, o.years, G.date, 0.05);
   }
   st.sheets = {};
   const offers = {};
@@ -964,7 +973,7 @@ export function faDay(G, r, user = {}, human = G.user) {
   // a rival's offer that the user was told of yesterday still stands, if the rules still allow it
   st.calls ??= {}; st.resp = {};
   for (const [pid, o] of Object.entries(st.calls))
-    if (G.fa.includes(pid) && C.validateSigning(G, { team: o.ab, pid, how: o.how, date: G.date, years: years5(o.sal, o.years, 0.05), prior: (P[pid].prior || 0) * 1e6 }).ok) (offers[pid] ||= []).push(o);
+    if (G.fa.includes(pid) && legal(pid, o)) (offers[pid] ||= []).push(o);
   // a free agent weighs an offer by its money and the club: each point of its strength worth a share
   // of the cap a season to him, more the better he is (K.faWin, _gm_fa_choice.py: what real free agents
   // gave up to join better clubs; a fringe man leans the other way, toward minutes); paid by money
@@ -974,7 +983,8 @@ export function faDay(G, r, user = {}, human = G.user) {
   const cn = {}, netOf = (ab) => (cn[ab] ??= teamNet(G, ab)), per = (p, o) => o.sal - winPrice(G, p, F, netOf(o.ab)), worth = (p, o) => per(p, o) * o.years;
   for (const [pid, os] of Object.entries(offers)) {
     const p = P[pid], need = askOf(G, p, F).sal * (1 - 0.025 * day);
-    const top = os.filter((o) => per(p, o) >= need).sort((a, b) => worth(p, b) - worth(p, a))[0];
+    // checked again as each man signs: a club's earlier signing today may have used the exception or room
+    const top = os.filter((o) => per(p, o) >= need && legal(pid, o)).sort((a, b) => worth(p, b) - worth(p, a))[0];
     const mineShort = os.find((o) => o.ab === human && per(p, o) < need);
     const mine = os.find((o) => o.ab === human);
     // the agent answers the user: short of the ask he counters; topped by a rival, he waits a day
@@ -1069,8 +1079,7 @@ export function sign(G, ab, p, how, sal, years, date, raise) {
   if (how === 'tpmle') T.hardCap = T.hardCap || 'apron2';
   if (how === 'room') { T.exc.usedRoom = true; T.holds = []; }
   if (how === 'dpe') T.tpes.splice(T.tpes.findIndex((x) => x.dpe && x.expires >= date), 1);
-  T.holds = T.holds.filter((h) => h.pid !== p.id);
-  T.rfa = (T.rfa || []).filter((x) => x !== p.id);
+  for (const X of Object.values(G.teams)) { X.holds = X.holds.filter((h) => h.pid !== p.id); X.rfa = (X.rfa || []).filter((x) => x !== p.id); }   // his old club's too
   G.fa = G.fa.filter((x) => x !== p.id);
   p.tm = ab; delete p.qo; delete p.freeFrom;
   if (p.bird?.team !== ab) p.bird = { team: ab, n: 0 };
@@ -1090,9 +1099,9 @@ export function extend(G, ab, p, sal, years, date) {
   G.log.push({ date, type: 'extend', team: ab, pid: p.id, sal, years });
   return [];
 }
-// What p asks to extend: the ask in the first new season, as an extension (they pay more than free
-// agency at a rating: the club chose him).
-export const extensionAsk = (G, p) => askOf(G, p, fig(G, p.contract.years.at(-1).s + 1), 1);
+// What p asks to extend: the ask in the first new season, as an extension (they pay more than
+// free agency at a rating: the club chose him), his maximum by his service when the new deal starts.
+export const extensionAsk = (G, p) => askOf(G, p, fig(G, p.contract.years.at(-1).s + 1), 1, p.yos + p.contract.years.filter((y) => y.s >= G.season).length);
 // Computer GMs extend the players they value at their ask (a contender more, a rebuilder less), as
 // often as such players re-sign.
 export function extensions(G, r, date, human = G.user) {
@@ -1140,7 +1149,7 @@ export function fillRosters(G, clubs = Object.keys(G.teams), date = G.phase === 
 // win(date, window): a trade window, its deals drawn up as the caller likes (app.js: over workers)
 export async function toNextDraft(G, r, win = (date, k) => X.tradeWindow(G, r, date, TRADES[k], null)) {
   G.autoUser = true;
-  draftNext(G, r, null, null); draftEnd(G);
+  if (G.draft) { draftNext(G, r, null, null); draftEnd(G); }      // over already when he walks away in the summer
   newLeagueYear(G, r);
   freeAgency(G, r);
   await win(`${G.season}-09-20`, 'summer');
@@ -1148,7 +1157,7 @@ export async function toNextDraft(G, r, win = (date, k) => X.tradeWindow(G, r, d
   for (const ab of Object.keys(G.teams)) cutdown(G, r, ab);
   seasonStart(G, r);                                // the season (playSeason), its windows awaited
   const d = C.seasonDates(G.season);
-  for (const w of WINDOWS) { seasonTo(G, r, w.frac); G.date = d[w.date]; await win(G.date, w.date); assignRoles(G); }
+  for (const w of WINDOWS) { seasonTo(G, r, w.frac); G.date = d[w.date]; await win(G.date, w.date); if (w.date === 'deadline') buyouts(G, r); assignRoles(G); }
   seasonTo(G, r, 1);
   postseason(G, r);
   endSeason(G, r);

@@ -71,8 +71,8 @@ export function resolvePicks(orderByRound, year, picks, swaps = {}) {
       if (e?.h && e.p && slot[o] >= e.p[0] && slot[o] <= e.p[1]) {
         // protected: its keeper keeps it; something else is owed
         h[o] = e.k || o;
-        if (e.f === 'convey_other' && e.fb) owe(`${e.fb[0] || o}|${e.fb[1]}|${e.fb[2]}`, { t: 'gone', h: e.h });
         const nxt = (e.sch || []).find((x) => x[0] > year);
+        if (e.f === 'convey_other' && e.fb && !nxt) owe(`${e.fb[0] || o}|${e.fb[1]}|${e.fb[2]}`, { t: 'gone', h: e.h });   // the last year's miss
         if (nxt) owe(`${o}|${nxt[0]}|${rd + 1}`, { t: 'encumbered', h: e.h, ...(nxt[1] ? { p: [nxt[1], nxt[2]] } : {}), f: e.f, fb: e.fb, sch: e.sch.filter((x) => x[0] > nxt[0]) });
       }
     }

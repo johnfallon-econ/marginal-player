@@ -416,7 +416,9 @@ export function nextRound(po, r) {
   const res = {}, win = (x) => (x.w === 4 ? x.hi : x.lo);
   for (const x of po.series) res[`${x.hi}-${x.lo}`] = { winner: win(x), games: `${x.w}-${x.l}`, g: x.g };
   po.rounds.push(res);
-  const better = (x, y) => (po.rec[x].w > po.rec[y].w || (po.rec[x].w === po.rec[y].w && r() < 0.5) ? [x, y] : [y, x]);
+  // on level records the better seed, across conferences a coin
+  const seed = (ab) => Math.max(po.seeds.East.indexOf(ab), po.seeds.West.indexOf(ab)), tie = (x, y) => (po.round === 2 ? r() < 0.5 : seed(x) < seed(y));
+  const better = (x, y) => (po.rec[x].w > po.rec[y].w || (po.rec[x].w === po.rec[y].w && tie(x, y)) ? [x, y] : [y, x]);
   if (po.round === 3) { po.champion = win(po.series[0]); po.series = []; return po; }
   const ws = po.series.map((x) => [win(x), x.conf]);
   po.series = po.round === 2 ? [better(ws[0][0], ws[1][0])].map(([hi, lo]) => ({ hi, lo, conf: 'Finals', w: 0, l: 0, g: [] }))
